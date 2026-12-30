@@ -1,0 +1,14 @@
+streamlit
+google-genai
+python-dotenv
+pandas
+numpy
+scikit-learn
+matplotlib
+plotly
+joblib
+opencv-python
+pytesseract
+pymupdf
+pillow
+
