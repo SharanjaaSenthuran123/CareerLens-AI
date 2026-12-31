@@ -284,6 +284,50 @@ class TestPhase6QA(unittest.TestCase):
         self.assertEqual(auth_calls["n"], 1)
         mock_sleep_401.assert_not_called()
 
+    def test_gemini_429_daily_quota_failover_and_cooldown(self) -> None:
+        from gemini import gemini_client
+
+        class Fake429Daily(Exception):
+            code = 429
+
+        fake_cfg = GeminiConfig(
+            api_key_present=True,
+            model_name="primary-quota-test",
+            model_configured=True,
+            sdk_available=True,
+            is_ready=True,
+            status_message="ready",
+        )
+        attempted_models: list[str] = []
+
+        def fake_gen(model: str, contents: str, config=None):
+            attempted_models.append(model)
+            if model == "primary-quota-test":
+                raise Fake429Daily("429 RESOURCE_EXHAUSTED. requests per day limit exceeded.")
+            return type("Resp", (), {"text": f"Answered by {model}"})()
+
+        mock_client = type(
+            "Client",
+            (),
+            {"models": type("Models", (), {"generate_content": staticmethod(fake_gen)})()},
+        )()
+
+        with patch.dict("os.environ", {"GEMINI_FALLBACK_MODELS": "fallback-a,fallback-b"}), \
+             patch.dict(gemini_client._MODEL_COOLDOWN_UNTIL, {}, clear=True), \
+             patch("gemini.gemini_client.get_gemini_config", return_value=fake_cfg), \
+             patch("gemini.gemini_client.get_client", return_value=mock_client):
+            res1 = generate_text("Hello", max_retries=2, retry_delay=0.01)
+            self.assertTrue(res1.success)
+            self.assertEqual(res1.model, "fallback-a")
+            self.assertEqual(attempted_models, ["primary-quota-test", "fallback-a"])
+
+            # Second call should skip cooled-down primary and hit fallback-a directly!
+            attempted_models.clear()
+            res2 = generate_text("Hello again", max_retries=2, retry_delay=0.01)
+            self.assertTrue(res2.success)
+            self.assertEqual(res2.model, "fallback-a")
+            self.assertEqual(attempted_models, ["fallback-a"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -22,7 +22,13 @@ logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ENV_PATH = PROJECT_ROOT / ".env"
-_MANAGED_ENV_KEYS = ("GEMINI_API_KEY", "GEMINI_MODEL")
+_MANAGED_ENV_KEYS = ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_FALLBACK_MODELS")
+_DEFAULT_FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
+)
+_MODEL_COOLDOWN_UNTIL: dict[str, float] = {}
 _LOADED_ENV_MTIME: Optional[float] = None
 
 try:
@@ -308,6 +314,35 @@ def verify_gemini_connection() -> GeminiConnectionStatus:
         )
 
 
+def _get_candidate_models(primary_model: str, use_fallbacks: bool = True) -> list[str]:
+    """Return ordered unique Gemini models: primary first, then healthy fallbacks.
+
+    Models recently hitting quota limits are deprioritized (placed at the end)
+    so repeated user clicks don't keep failing on an exhausted model.
+    """
+    candidates: list[str] = [primary_model]
+    if use_fallbacks:
+        raw_fallbacks = (os.getenv("GEMINI_FALLBACK_MODELS") or "").strip()
+        if raw_fallbacks:
+            extra = [m.strip() for m in raw_fallbacks.split(",") if m.strip()]
+        else:
+            extra = list(_DEFAULT_FALLBACK_MODELS)
+        for m in extra:
+            if m and m not in candidates:
+                candidates.append(m)
+
+    now = time.monotonic()
+    healthy = [m for m in candidates if _MODEL_COOLDOWN_UNTIL.get(m, 0.0) <= now]
+    cooling = [m for m in candidates if _MODEL_COOLDOWN_UNTIL.get(m, 0.0) > now]
+    return healthy + cooling
+
+
+def _is_daily_quota_error(exc: Exception) -> bool:
+    """Return True when a Gemini exception indicates daily request quota exhaustion."""
+    lower = _redact_secret(str(exc)).lower()
+    return "per day" in lower or "requests per day" in lower or "daily" in lower
+
+
 def generate_text(
     prompt: str,
     system_instruction: Optional[str] = None,
@@ -315,7 +350,7 @@ def generate_text(
     max_retries: int = 2,
     retry_delay: float = 1.0,
 ) -> GeminiResponse:
-    """Generate text using the configured Gemini model with transient 503 retry handling."""
+    """Generate text with automatic retry on 503 and fallback rotation on quota/overload errors."""
     config = get_gemini_config()
     if not config.is_ready or not config.model_name:
         return GeminiResponse(
@@ -348,42 +383,79 @@ def generate_text(
             error_type=err_type,
         )
 
-    attempts = max(1, 1 + max_retries)
+    candidate_models = _get_candidate_models(config.model_name, use_fallbacks=True)
     last_err_type = "api_error"
-    last_err_msg = "Gemini API request failed."
+    last_err_msg = "AI service is temporarily unavailable. Please try again later."
+    last_model = config.model_name
+    retryable_failover_types = {"quota_limit", "service_unavailable", "model_error"}
 
-    for attempt in range(attempts):
-        try:
-            response = client.models.generate_content(
-                model=config.model_name,
-                contents=prompt,
-                config=gen_config,
-            )
-            text = getattr(response, "text", None) or ""
-            if not text.strip():
+    for model_idx, model_name in enumerate(candidate_models):
+        last_model = model_name
+        # Retry transient 503 on the primary model; fail over quickly on fallback models.
+        attempts = max(1, 1 + max_retries) if model_idx == 0 else 1
+
+        for attempt in range(attempts):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=gen_config,
+                )
+                text = getattr(response, "text", None) or ""
+                if not text.strip():
+                    return GeminiResponse(
+                        success=False,
+                        model=model_name,
+                        error="The AI service returned an empty response. Please try again.",
+                        error_type="empty_response",
+                    )
+
+                # Clear any stale cooldown on success.
+                _MODEL_COOLDOWN_UNTIL.pop(model_name, None)
+                if model_idx > 0:
+                    logger.info("Gemini request succeeded via fallback model '%s'.", model_name)
+                return GeminiResponse(
+                    success=True,
+                    text=text.strip(),
+                    model=model_name,
+                )
+            except Exception as exc:
+                err_type, err_msg = _classify_api_error(exc)
+                last_err_type, last_err_msg = err_type, err_msg
+
+                if err_type == "quota_limit":
+                    cooldown_secs = 3600.0 if _is_daily_quota_error(exc) else 60.0
+                    _MODEL_COOLDOWN_UNTIL[model_name] = time.monotonic() + cooldown_secs
+                    logger.warning(
+                        "Gemini model '%s' hit quota limit; cooling down for %.0fs and trying fallback.",
+                        model_name,
+                        cooldown_secs,
+                    )
+                    break
+
+                if err_type == "service_unavailable" and attempt < attempts - 1:
+                    time.sleep(retry_delay * (2 ** attempt))
+                    continue
+
+                if err_type in retryable_failover_types:
+                    logger.warning(
+                        "Gemini model '%s' failed (%s); trying next fallback model if available.",
+                        model_name,
+                        err_type,
+                    )
+                    break
+
+                # Non-retryable errors (e.g., invalid API key, permission denied) stop immediately.
                 return GeminiResponse(
                     success=False,
-                    model=config.model_name,
-                    error="Gemini returned an empty response. Please try refining your prompt.",
-                    error_type="empty_response",
+                    model=model_name,
+                    error=last_err_msg,
+                    error_type=last_err_type,
                 )
-
-            return GeminiResponse(
-                success=True,
-                text=text.strip(),
-                model=config.model_name,
-            )
-        except Exception as exc:
-            err_type, err_msg = _classify_api_error(exc)
-            last_err_type, last_err_msg = err_type, err_msg
-            if err_type == "service_unavailable" and attempt < attempts - 1:
-                time.sleep(retry_delay * (2 ** attempt))
-                continue
-            break
 
     return GeminiResponse(
         success=False,
-        model=config.model_name,
+        model=last_model,
         error=last_err_msg,
         error_type=last_err_type,
     )
