@@ -14,7 +14,9 @@ from modules.career_predictor import (
     predict_career,
     prepare_assessment_features,
 )
-from modules.skill_matcher import CAREER_SKILL_PROFILES, SKILL_CATALOG, normalize_skill_list
+from modules.occupational_data_loader import load_occupational_dataset
+from modules.occupational_profiles import build_category_profiles, match_student_to_profile
+from modules.skill_matcher import CAREER_SKILL_PROFILES, SKILL_CATALOG, combine_user_skills, normalize_skill_list
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CSS_PATH = PROJECT_ROOT / "assets" / "styles.css"
@@ -215,8 +217,42 @@ def main() -> None:
                 "**No Trained ML Model Available Yet**\n\n"
                 f"{prediction.message}\n\n"
                 "Your validated feature vector is ready below so it can be passed directly into "
-                "the classifier once a real dataset is added to `data/` and trained."
+                "the classifier once a verified real dataset is supplied and trained."
             )
+
+            # Separate, clearly labelled Phase 3 rule-based occupational reference matching (NOT ML).
+            student_skills = combine_user_skills(
+                profile.get("technical_skills", []),
+                profile.get("programming_languages", []),
+            )
+            ds = load_occupational_dataset()
+            if ds.available and student_skills:
+                occ_profiles = build_category_profiles(ds.records)
+                st.markdown('<div class="cl-divider"></div>', unsafe_allow_html=True)
+                st.markdown(
+                    '<div class="cl-section-title">Supporting Reference: Official Occupational Skill Matching (Not an ML Prediction)</div>',
+                    unsafe_allow_html=True,
+                )
+                st.caption(
+                    "Based on deduplicated **ESCO v1.2.1** and **O*NET 31.1** profiles from Phase 3. "
+                    "Shows exact skill-overlap counts for your preferred career(s) — NOT predicted career probabilities."
+                )
+                focus_careers = extract_preferred_careers(profile)[:3] or sorted(occ_profiles.keys())[:3]
+                cols = st.columns(len(focus_careers))
+                for col, cname in zip(cols, focus_careers):
+                    occ_prof = occ_profiles.get(cname)
+                    if not occ_prof:
+                        continue
+                    match_res = match_student_to_profile(student_skills, occ_prof)
+                    with col:
+                        st.markdown(f"**{cname}**")
+                        st.metric("ESCO Essential", f"{match_res.esco_essential_matched} / {match_res.esco_essential_total}")
+                        st.metric("O*NET Hot Tech", f"{match_res.onet_hot_tech_matched} / {match_res.onet_hot_tech_total}")
+                st.page_link(
+                    "pages/3_Skill_Gap_Analysis.py",
+                    label="Explore Detailed ESCO & O*NET Skill Gaps",
+                    icon="🧩",
+                )
         else:
             st.success(f"**ML Predicted Career:** {prediction.predicted_career}")
             if prediction.is_synthetic:
@@ -224,15 +260,25 @@ def main() -> None:
                     "This model was marked as trained on **synthetic development data**. "
                     "Treat this result as illustrative only—not a real student career outcome prediction."
                 )
+            score_label = (
+                "Calibrated Model Probabilities"
+                if prediction.is_calibrated
+                else "Model Scores (uncalibrated — not job success probabilities)"
+            )
             st.caption(
                 f"Model: `{prediction.model_name}` | Dataset source: {prediction.dataset_source}"
             )
             if prediction.top_recommendations:
-                st.markdown("**Top Model Probability Estimates**")
+                st.markdown(f"**Top Ranked Outputs ({score_label})**")
                 for label, pct in prediction.top_recommendations:
                     st.progress(min(max(pct / 100.0, 0.0), 1.0), text=f"{label} — {pct:.2f}%")
             for warning_msg in prediction.warnings:
                 st.info(warning_msg)
+            st.page_link(
+                "pages/3_Skill_Gap_Analysis.py",
+                label="Explore Skill Gaps for This Career",
+                icon="🧩",
+            )
 
         with st.expander("Inspect Prepared ML Feature Payload"):
             st.caption(

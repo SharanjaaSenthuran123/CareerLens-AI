@@ -1,0 +1,187 @@
+{
+  "all_checks_passed": true,
+  "checks": [
+    {
+      "check": "file_and_schema:esco_occupations",
+      "passed": true,
+      "detail": "rows=13, cols=7, missing_cols=[]"
+    },
+    {
+      "check": "file_and_schema:esco_skills",
+      "passed": true,
+      "detail": "rows=472, cols=7, missing_cols=[]"
+    },
+    {
+      "check": "file_and_schema:esco_relations",
+      "passed": true,
+      "detail": "rows=922, cols=4, missing_cols=[]"
+    },
+    {
+      "check": "file_and_schema:onet_occupations",
+      "passed": true,
+      "detail": "rows=8, cols=5, missing_cols=[]"
+    },
+    {
+      "check": "file_and_schema:onet_skills",
+      "passed": true,
+      "detail": "rows=802, cols=7, missing_cols=[]"
+    },
+    {
+      "check": "file_and_schema:onet_relations",
+      "passed": true,
+      "detail": "rows=2843, cols=12, missing_cols=[]"
+    },
+    {
+      "check": "file_and_schema:career_mapping",
+      "passed": true,
+      "detail": "rows=25, cols=10, missing_cols=[]"
+    },
+    {
+      "check": "file_and_schema:occupation_skill_profiles",
+      "passed": true,
+      "detail": "rows=4972, cols=20, missing_cols=[]"
+    },
+    {
+      "check": "missing_occupation_ids",
+      "passed": true,
+      "detail": {
+        "esco_occupations": 0,
+        "onet_occupations": 0,
+        "occupation_skill_profiles": 0
+      }
+    },
+    {
+      "check": "missing_skill_ids",
+      "passed": true,
+      "detail": {
+        "esco_skills": 0,
+        "onet_skills": 0,
+        "occupation_skill_profiles": 0
+      }
+    },
+    {
+      "check": "duplicate_occupations",
+      "passed": true,
+      "detail": {
+        "esco_occupations": 0,
+        "onet_occupations": 0
+      }
+    },
+    {
+      "check": "duplicate_skills",
+      "passed": true,
+      "detail": {
+        "esco_skills": 0,
+        "onet_skills": 0
+      }
+    },
+    {
+      "check": "duplicate_relationships",
+      "passed": true,
+      "detail": {
+        "esco_relations": 0,
+        "onet_relations": 0,
+        "occupation_skill_profiles": 0
+      }
+    },
+    {
+      "check": "foreign_key_integrity",
+      "passed": true,
+      "detail": {
+        "esco_rel_missing_occ": 0,
+        "esco_rel_missing_skill": 0,
+        "onet_rel_missing_occ": 0,
+        "onet_rel_missing_skill": 0
+      }
+    },
+    {
+      "check": "careerlens_categories",
+      "passed": true,
+      "detail": {
+        "invalid": [],
+        "unmapped": [],
+        "mapped_count": 10
+      }
+    },
+    {
+      "check": "mapping_metadata_validity",
+      "passed": true,
+      "detail": {
+        "bad_mapping_type": 0,
+        "bad_confidence": 0,
+        "bad_manual_flag": 0
+      }
+    },
+    {
+      "check": "official_id_format",
+      "passed": true,
+      "detail": {
+        "bad_esco_occupation_uris": 0,
+        "bad_esco_skill_uris": 0
+      }
+    }
+  ],
+  "metrics": {
+    "esco_occupations": 13,
+    "onet_occupations": 8,
+    "total_occupations": 21,
+    "esco_unique_skills": 472,
+    "onet_unique_skills_and_elements": 802,
+    "total_unique_skills_across_sources": 1274,
+    "esco_relations": 922,
+    "onet_relations": 2843,
+    "total_official_relations": 3765,
+    "career_mapping_rows": 25,
+    "mapped_careerlens_categories": 10,
+    "unmapped_careerlens_categories": 0,
+    "direct_mappings": 6,
+    "close_mappings": 13,
+    "related_mappings": 6,
+    "no_reliable_match_mappings": 0,
+    "mapping_confidence_counts": {
+      "High": 16,
+      "Medium": 9
+    },
+    "manual_mapping_rows": 25,
+    "unified_profile_rows": 4972,
+    "unified_profile_rows_by_source": {
+      "ESCO": 1011,
+      "O*NET": 3961
+    },
+    "unified_profile_rows_by_category": {
+      "Data Scientist": 304,
+      "Machine Learning Engineer": 373,
+      "Computer Vision Engineer": 336,
+      "Data Analyst": 390,
+      "Software Engineer": 658,
+      "Full-Stack Web Developer": 474,
+      "Cloud / DevOps Engineer": 1012,
+      "Cybersecurity Analyst": 512,
+      "UI/UX Designer": 496,
+      "AI / NLP Engineer": 417
+    },
+    "esco_relation_types": {
+      "essential": 380,
+      "optional": 542
+    },
+    "esco_skill_types": {
+      "knowledge": 252,
+      "skill": 218,
+      "": 2
+    },
+    "onet_skill_types": {
+      "ability": 52,
+      "essential_skill": 10,
+      "transferable_skill": 25,
+      "knowledge": 33,
+      "software_skill": 682
+    },
+    "duplicate_records_total": 0,
+    "invalid_foreign_keys_total": 0,
+    "completeness_notes": {
+      "esco_skills_empty_description": 0,
+      "esco_skills_empty_type": 2,
+      "onet_skills_empty_description": 0
+    }
+  }
+}

@@ -106,18 +106,28 @@ def generate_skill_gap_advice(
     matching_skills: list[str],
     missing_skills: list[str],
     profile: Optional[dict[str, Any]] = None,
+    official_context: Optional[str] = None,
 ) -> GeminiResponse:
     """Explain how to close identified skill gaps for a target career."""
+    official_block = (
+        f"\nOfficial Occupational Reference Context (ESCO / O*NET — do NOT invent additional official relationships):\n"
+        f"{official_context}\n"
+        if official_context
+        else ""
+    )
+
     prompt = (
         f"{_format_profile_context(profile)}\n\n"
         f"Target Career: {target_career}\n"
         f"Matching Skills (from user profile/CV): {', '.join(matching_skills) or 'None matched yet'}\n"
-        f"Missing Skills (from reference checklist): {', '.join(missing_skills) or 'None missing'}\n\n"
+        f"Missing Skills (from reference checklist/profile): {', '.join(missing_skills) or 'None missing'}\n"
+        f"{official_block}\n"
         "Provide a focused, practical skill improvement plan:\n"
         "1. Recommended learning order for the missing skills (explain prerequisites).\n"
         "2. Suggested hands-on mini-projects or exercises to practice them.\n"
         "3. How to highlight the already-matching skills on a CV or GitHub portfolio.\n"
-        "4. Realistic self-assessment checks to confirm readiness."
+        "4. Realistic self-assessment checks to confirm readiness.\n"
+        "Do not invent official ESCO or O*NET identifiers, importance ratings, or relationships not provided above."
     )
     return generate_text(prompt, system_instruction=SYSTEM_INSTRUCTION, temperature=0.4)
 

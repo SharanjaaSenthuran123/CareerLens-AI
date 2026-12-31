@@ -1,0 +1,51 @@
+{
+  "generated_at_utc": "2026-12-31T06:30:53.484665+00:00",
+  "download_date": "2026-12-31",
+  "dataset_nature": "Official occupational reference dataset (NOT student records or supervised ML labels)",
+  "sources": {
+    "ESCO": {
+      "name": "European Skills, Competences, Qualifications and Occupations (ESCO)",
+      "api_base": "https://ec.europa.eu/esco/api",
+      "download_page": "https://esco.ec.europa.eu/en/use-esco/download",
+      "selected_version": "v1.2.1",
+      "licence": "Commission Decision 2011/833/EU (https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32011D0833)",
+      "attribution_requirement": "This service uses the ESCO classification of the European Commission.",
+      "counts": {
+        "occupations": 13,
+        "unique_skills": 472,
+        "occupation_skill_relations": 922
+      }
+    },
+    "O*NET": {
+      "name": "O*NET Database",
+      "version": "O*NET 31.1",
+      "release": "December 2026 Release",
+      "download_url": "https://www.onetcenter.org/dl_files/database/db_31_1_csv.zip",
+      "database_page": "https://www.onetcenter.org/database.html",
+      "dictionary_url": "https://www.onetcenter.org/dictionary/31.1/csv/",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0) — https://www.onetcenter.org/license_db.html",
+      "archive_filename": "db_31_1_csv.zip",
+      "archive_size_bytes": 16239249,
+      "archive_sha256": "34cc83255d3b112094f404470b2b122dee955261c56fed4a5fc7271ec3edb9cf",
+      "source_csv_files_used": [
+        "occupation_data.csv",
+        "content_model_reference.csv",
+        "job_titles.csv",
+        "essential_skills.csv",
+        "transferable_skills.csv",
+        "knowledge.csv",
+        "abilities.csv",
+        "software_skills.csv"
+      ],
+      "counts": {
+        "occupations": 8,
+        "unique_skills_and_elements": 802,
+        "occupation_skill_relations": 2843
+      }
+    }
+  },
+  "outputs": {
+    "career_mapping_rows": 25,
+    "occupation_skill_profile_rows": 4972
+  }
+}

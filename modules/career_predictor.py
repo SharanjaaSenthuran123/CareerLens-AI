@@ -1,18 +1,23 @@
 """Reusable machine learning pipeline for career prediction using scikit-learn.
 
 Important:
-- This module is strictly separate from Gemini-generated explanations.
+- This module is strictly separate from Gemini-generated explanations and Phase 3
+  occupational skill matching.
 - It never fabricates datasets, predictions, or evaluation metrics.
 - If no trained model artifact exists, prediction functions return an explicit
   unavailable status with a user-friendly message.
+- Lazy scikit-learn imports keep the Streamlit application runnable even when
+  Windows Application Control blocks specific sklearn C-extension DLLs.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import json
 import math
 from pathlib import Path
+import re
 from typing import Any, Optional
 
 import joblib
@@ -21,7 +26,142 @@ import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "career_model.joblib"
-LEAKAGE_PRONE_FEATURES = {"preferred_career_interests", "preferred_careers"}
+DEFAULT_ONNX_PATH = PROJECT_ROOT / "models" / "career_model.onnx"
+DEFAULT_METADATA_PATH = PROJECT_ROOT / "models" / "model_metadata.json"
+
+LEAKAGE_PRONE_FEATURES: frozenset[str] = frozenset(
+    {"preferred_career_interests", "preferred_careers"}
+)
+
+EXPECTED_TARGET_CATEGORIES: tuple[str, ...] = (
+    "Data Scientist",
+    "Machine Learning Engineer",
+    "Computer Vision Engineer",
+    "Data Analyst",
+    "Software Engineer",
+    "Full-Stack Web Developer",
+    "Cloud / DevOps Engineer",
+    "Cybersecurity Analyst",
+    "UI/UX Designer",
+    "AI / NLP Engineer",
+)
+
+# Formal reproducible assessment feature schema (excludes preferred_careers to prevent leakage).
+ASSESSMENT_FEATURE_SCHEMA: dict[str, str] = {
+    "education_level": "categorical",
+    "field_of_study": "categorical",
+    "technical_skills": "multi_label",
+    "technical_skill_count": "numeric",
+    "programming_languages": "multi_label",
+    "programming_language_count": "numeric",
+    "areas_of_interest": "multi_label",
+    "problem_solving_rating": "numeric",
+    "communication_rating": "numeric",
+}
+
+NUMERIC_FEATURES: tuple[str, ...] = tuple(
+    k for k, v in ASSESSMENT_FEATURE_SCHEMA.items() if v == "numeric"
+)
+CATEGORICAL_FEATURES: tuple[str, ...] = tuple(
+    k for k, v in ASSESSMENT_FEATURE_SCHEMA.items() if v == "categorical"
+)
+MULTI_LABEL_FEATURES: tuple[str, ...] = tuple(
+    k for k, v in ASSESSMENT_FEATURE_SCHEMA.items() if v == "multi_label"
+)
+
+REQUIRED_METADATA_FIELDS: tuple[str, ...] = (
+    "model_name",
+    "dataset_source",
+    "feature_columns",
+    "label_classes",
+    "trained_at",
+)
+
+# In-process mtime-keyed cache to avoid reloading model bundles on every Streamlit rerun.
+_MODEL_CACHE: dict[tuple[str, float], dict[str, Any]] = {}
+
+
+def _parse_multi_label_cell(value: Any) -> list[str]:
+    """Parse a list, comma-separated, or semicolon-separated multi-label cell safely."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return []
+    if isinstance(value, (list, tuple, set)):
+        raw_items = [str(v) for v in value]
+    else:
+        text = str(value).strip()
+        if not text:
+            return []
+        sep = ";" if ";" in text else ","
+        raw_items = text.split(sep)
+
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        norm = re.sub(r"\s+", " ", item.strip()).lower()
+        if norm and norm not in seen:
+            seen.add(norm)
+            cleaned.append(norm)
+    return cleaned
+
+
+class MultiLabelListEncoder:
+    """Reproducible sklearn-compatible multi-hot encoder for skill/language/interest lists.
+
+    - Fits strictly on training data (never leaks test labels or unseen test vocab).
+    - Handles list inputs, comma/semicolon-separated strings, missing values, and unseen items.
+    - Preserves deterministic sorted feature names and column order.
+    """
+
+    def __init__(self, prefix: str = "ml", min_frequency: int = 1) -> None:
+        self.prefix = prefix
+        self.min_frequency = min_frequency
+        self.vocabulary_: list[str] = []
+
+    def get_params(self, deep: bool = True) -> dict[str, Any]:
+        return {"prefix": self.prefix, "min_frequency": self.min_frequency}
+
+    def set_params(self, **params: Any) -> "MultiLabelListEncoder":
+        for k, v in params.items():
+            setattr(self, k, v)
+        return self
+
+    def _to_iterable(self, X: Any) -> list[Any]:
+        if isinstance(X, pd.DataFrame):
+            if X.shape[1] != 1:
+                raise ValueError(f"MultiLabelListEncoder expects 1 column, got {X.shape[1]}.")
+            return X.iloc[:, 0].tolist()
+        if isinstance(X, pd.Series):
+            return X.tolist()
+        if isinstance(X, np.ndarray):
+            return X.ravel().tolist()
+        return list(X)
+
+    def fit(self, X: Any, y: Any = None) -> "MultiLabelListEncoder":
+        counts: dict[str, int] = {}
+        for cell in self._to_iterable(X):
+            for token in _parse_multi_label_cell(cell):
+                counts[token] = counts.get(token, 0) + 1
+        self.vocabulary_ = sorted(
+            tok for tok, cnt in counts.items() if cnt >= max(1, self.min_frequency)
+        )
+        return self
+
+    def transform(self, X: Any) -> np.ndarray:
+        rows = self._to_iterable(X)
+        index = {tok: i for i, tok in enumerate(self.vocabulary_)}
+        out = np.zeros((len(rows), len(self.vocabulary_)), dtype=np.float32)
+        for r_idx, cell in enumerate(rows):
+            for token in _parse_multi_label_cell(cell):
+                col_idx = index.get(token)
+                if col_idx is not None:
+                    out[r_idx, col_idx] = 1.0
+        return out
+
+    def fit_transform(self, X: Any, y: Any = None) -> np.ndarray:
+        return self.fit(X, y).transform(X)
+
+    def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
+        return np.array([f"{self.prefix}__{tok}" for tok in self.vocabulary_], dtype=object)
 
 
 @dataclass
@@ -50,6 +190,10 @@ class ModelEvaluation:
     classification_report_dict: dict[str, Any]
     classification_report_text: str
     confusion_matrix: list[list[int]]
+    weighted_f1: float = 0.0
+    precision_macro: float = 0.0
+    recall_macro: float = 0.0
+    top_3_accuracy: Optional[float] = None
 
 
 @dataclass
@@ -62,8 +206,16 @@ class PredictionResult:
     model_name: Optional[str] = None
     dataset_source: Optional[str] = None
     is_synthetic: Optional[bool] = None
+    score_type: str = "model_score"
+    is_calibrated: bool = False
+    absent_categories: list[str] = field(default_factory=list)
     message: str = ""
     warnings: list[str] = field(default_factory=list)
+
+
+def clear_model_cache() -> None:
+    """Clear the in-process model cache (useful in tests)."""
+    _MODEL_CACHE.clear()
 
 
 def load_dataset(csv_path: str | Path) -> pd.DataFrame:
@@ -238,20 +390,61 @@ def resolve_split_strategy(y: pd.Series, test_size: float) -> tuple[bool, Option
     return True, None
 
 
+def split_dataset_safely(
+    X: pd.DataFrame,
+    y: pd.Series,
+    test_size: float = 0.2,
+    random_state: int = 42,
+    groups: Optional[pd.Series] = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, Optional[str]]:
+    """Split X/y into train and test sets using group-aware or safe stratified splitting."""
+    from sklearn.model_selection import GroupShuffleSplit, train_test_split
+
+    if groups is not None:
+        unique_groups = int(groups.nunique(dropna=True))
+        if unique_groups < 2:
+            raise ValueError("Group-aware splitting requires at least 2 distinct groups.")
+        gss = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
+        train_idx, test_idx = next(gss.split(X, y, groups=groups))
+        return (
+            X.iloc[train_idx],
+            X.iloc[test_idx],
+            y.iloc[train_idx],
+            y.iloc[test_idx],
+            "Used GroupShuffleSplit to prevent leakage across repeated individuals/groups.",
+        )
+
+    use_stratify, split_warning = resolve_split_strategy(y, test_size=test_size)
+    stratify = y if use_stratify else None
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=test_size,
+        random_state=random_state,
+        stratify=stratify,
+    )
+    return X_train, X_test, y_train, y_test, split_warning
+
+
 def select_feature_types(
     df: pd.DataFrame,
     feature_columns: list[str],
-) -> tuple[list[str], list[str]]:
-    """Split feature columns into numeric and categorical lists."""
+    multi_label_columns: Optional[list[str]] = None,
+) -> tuple[list[str], list[str], list[str]]:
+    """Split feature columns into numeric, categorical, and multi-label lists."""
+    ml_set = set(multi_label_columns or [])
     numeric_cols: list[str] = []
     categorical_cols: list[str] = []
+    ml_cols: list[str] = []
 
     for col in feature_columns:
-        if pd.api.types.is_numeric_dtype(df[col]):
+        if col in ml_set:
+            ml_cols.append(col)
+        elif pd.api.types.is_numeric_dtype(df[col]):
             numeric_cols.append(col)
         else:
             categorical_cols.append(col)
-    return numeric_cols, categorical_cols
+    return numeric_cols, categorical_cols, ml_cols
 
 
 def build_training_pipeline(
@@ -259,50 +452,88 @@ def build_training_pipeline(
     categorical_columns: list[str],
     model_type: str = "random_forest",
     random_state: int = 42,
+    multi_label_columns: Optional[list[str]] = None,
+    use_scaler: bool = True,
 ) -> Any:
-    """Create a scikit-learn preprocessing + classifier pipeline."""
+    """Create a scikit-learn preprocessing + classifier pipeline.
+
+    Supported `model_type` values:
+    - 'dummy' (DummyClassifier baseline)
+    - 'decision_tree' (DecisionTreeClassifier)
+    - 'random_forest' (RandomForestClassifier)
+    - 'logistic_regression' (LogisticRegression)
+    - 'svm' (SVC with probability=True)
+    """
     from sklearn.compose import ColumnTransformer
-    from sklearn.ensemble import RandomForestClassifier
-    from sklearn.impute import SimpleImputer
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
-    from sklearn.tree import DecisionTreeClassifier
 
     transformers = []
 
     if numeric_columns:
-        numeric_pipe = Pipeline(
-            steps=[
-                ("imputer", SimpleImputer(strategy="median")),
-                ("scaler", StandardScaler()),
-            ]
-        )
-        transformers.append(("num", numeric_pipe, numeric_columns))
+        from sklearn.impute import SimpleImputer
+
+        num_steps: list[tuple[str, Any]] = [("imputer", SimpleImputer(strategy="median"))]
+        if use_scaler:
+            num_steps.append(("scaler", StandardScaler()))
+        transformers.append(("num", Pipeline(steps=num_steps), numeric_columns))
 
     if categorical_columns:
-        categorical_pipe = Pipeline(
+        from sklearn.impute import SimpleImputer
+
+        cat_pipe = Pipeline(
             steps=[
                 ("imputer", SimpleImputer(strategy="most_frequent")),
                 ("encoder", OneHotEncoder(handle_unknown="ignore")),
             ]
         )
-        transformers.append(("cat", categorical_pipe, categorical_columns))
+        transformers.append(("cat", cat_pipe, categorical_columns))
+
+    for col in (multi_label_columns or []):
+        transformers.append((f"ml_{col}", MultiLabelListEncoder(prefix=col), [col]))
 
     preprocessor = ColumnTransformer(transformers=transformers, remainder="drop")
 
-    if model_type == "random_forest":
+    if model_type == "dummy":
+        from sklearn.dummy import DummyClassifier
+
+        classifier = DummyClassifier(strategy="most_frequent")
+    elif model_type == "random_forest":
+        from sklearn.ensemble import RandomForestClassifier
+
         classifier = RandomForestClassifier(
             n_estimators=200,
             random_state=random_state,
             class_weight="balanced_subsample",
         )
     elif model_type == "decision_tree":
+        from sklearn.tree import DecisionTreeClassifier
+
         classifier = DecisionTreeClassifier(
             random_state=random_state,
             class_weight="balanced",
         )
+    elif model_type == "logistic_regression":
+        from sklearn.linear_model import LogisticRegression
+
+        classifier = LogisticRegression(
+            max_iter=1000,
+            random_state=random_state,
+            class_weight="balanced",
+        )
+    elif model_type == "svm":
+        from sklearn.svm import SVC
+
+        classifier = SVC(
+            probability=True,
+            random_state=random_state,
+            class_weight="balanced",
+        )
     else:
-        raise ValueError(f"Unsupported model_type `{model_type}`. Choose 'random_forest' or 'decision_tree'.")
+        raise ValueError(
+            f"Unsupported model_type `{model_type}`. "
+            "Choose 'dummy', 'decision_tree', 'random_forest', 'logistic_regression', or 'svm'."
+        )
 
     return Pipeline(steps=[("preprocessor", preprocessor), ("classifier", classifier)])
 
@@ -315,17 +546,39 @@ def _evaluate_pipeline(
     y_train: pd.Series,
     y_test: pd.Series,
 ) -> ModelEvaluation:
-    """Fit a pipeline and return real evaluation metrics on the test split."""
-    from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
+    """Fit a pipeline and return genuine evaluation metrics on the untouched test split."""
+    from sklearn.metrics import (
+        accuracy_score,
+        classification_report,
+        confusion_matrix,
+        f1_score,
+        precision_score,
+        recall_score,
+    )
 
     pipeline.fit(X_train, y_train)
     y_pred = pipeline.predict(X_test)
     labels = sorted(list(set(y_test.astype(str)) | set(y_pred.astype(str))))
 
+    top3_acc: Optional[float] = None
+    if hasattr(pipeline, "predict_proba") and len(getattr(pipeline, "classes_", [])) >= 3:
+        probs = pipeline.predict_proba(X_test)
+        classes = [str(c) for c in pipeline.classes_]
+        hits = 0
+        for true_label, row_probs in zip(y_test.astype(str), probs):
+            top3_idx = np.argsort(row_probs)[::-1][:3]
+            if true_label in {classes[i] for i in top3_idx}:
+                hits += 1
+        top3_acc = float(hits / len(y_test)) if len(y_test) else None
+
     return ModelEvaluation(
         model_name=model_name,
         accuracy=float(accuracy_score(y_test, y_pred)),
         macro_f1=float(f1_score(y_test, y_pred, average="macro", zero_division=0)),
+        weighted_f1=float(f1_score(y_test, y_pred, average="weighted", zero_division=0)),
+        precision_macro=float(precision_score(y_test, y_pred, average="macro", zero_division=0)),
+        recall_macro=float(recall_score(y_test, y_pred, average="macro", zero_division=0)),
+        top_3_accuracy=top3_acc,
         train_size=len(X_train),
         test_size=len(X_test),
         labels=labels,
@@ -342,13 +595,14 @@ def train_and_evaluate(
     test_size: float = 0.2,
     random_state: int = 42,
     compare_decision_tree: bool = True,
+    candidate_models: Optional[list[str]] = None,
+    multi_label_columns: Optional[list[str]] = None,
+    group_column: Optional[str] = None,
     dataset_source: str = "User-supplied dataset (verify documentation in data/README.md)",
     dataset_description: str = "",
     is_synthetic: bool = False,
 ) -> tuple[dict[str, Any], list[ModelEvaluation]]:
-    """Train Random Forest (and optional Decision Tree comparison) on a validated dataset."""
-    from sklearn.model_selection import train_test_split
-
+    """Train and compare classifiers on a validated dataset using a shared untouched test split."""
     validation = validate_dataset(df, target_column, feature_columns)
     if not validation.is_valid:
         raise ValueError("Dataset validation failed: " + " | ".join(validation.errors))
@@ -359,50 +613,63 @@ def train_and_evaluate(
     clean_df = clean_df[clean_df[target_column] != ""]
     X = clean_df[selected_features]
     y = clean_df[target_column]
+    groups = clean_df[group_column] if group_column and group_column in clean_df.columns else None
 
-    use_stratify, split_warning = resolve_split_strategy(y, test_size=test_size)
-    stratify = y if use_stratify else None
+    X_train, X_test, y_train, y_test, split_warning = split_dataset_safely(
+        X, y, test_size=test_size, random_state=random_state, groups=groups
+    )
     all_warnings = list(validation.warnings)
     if split_warning:
         all_warnings.append(split_warning)
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X,
-        y,
-        test_size=test_size,
-        random_state=random_state,
-        stratify=stratify,
+    numeric_cols, categorical_cols, ml_cols = select_feature_types(
+        X, selected_features, multi_label_columns=multi_label_columns
     )
 
-    numeric_cols, categorical_cols = select_feature_types(X, selected_features)
+    if candidate_models is not None:
+        model_list = list(candidate_models)
+    else:
+        model_list = ["random_forest"]
+        if compare_decision_tree:
+            model_list.append("decision_tree")
 
-    rf_pipeline = build_training_pipeline(
-        numeric_columns=numeric_cols,
-        categorical_columns=categorical_cols,
-        model_type="random_forest",
-        random_state=random_state,
-    )
-    rf_eval = _evaluate_pipeline(rf_pipeline, "RandomForestClassifier", X_train, X_test, y_train, y_test)
-    evaluations = [rf_eval]
+    name_map = {
+        "dummy": "DummyClassifier",
+        "decision_tree": "DecisionTreeClassifier",
+        "random_forest": "RandomForestClassifier",
+        "logistic_regression": "LogisticRegression",
+        "svm": "SVC",
+    }
 
-    if compare_decision_tree:
-        dt_pipeline = build_training_pipeline(
+    trained_pipelines: dict[str, Any] = {}
+    evaluations: list[ModelEvaluation] = []
+    for m_type in model_list:
+        pipe = build_training_pipeline(
             numeric_columns=numeric_cols,
             categorical_columns=categorical_cols,
-            model_type="decision_tree",
+            multi_label_columns=ml_cols,
+            model_type=m_type,
             random_state=random_state,
         )
-        dt_eval = _evaluate_pipeline(dt_pipeline, "DecisionTreeClassifier", X_train, X_test, y_train, y_test)
-        evaluations.append(dt_eval)
+        ev = _evaluate_pipeline(pipe, name_map.get(m_type, m_type), X_train, X_test, y_train, y_test)
+        trained_pipelines[m_type] = pipe
+        evaluations.append(ev)
+
+    primary_type = "random_forest" if "random_forest" in trained_pipelines else model_list[0]
+    primary_pipeline = trained_pipelines[primary_type]
+    primary_eval = next(e for e in evaluations if e.model_name == name_map.get(primary_type, primary_type))
 
     bundle: dict[str, Any] = {
-        "pipeline": rf_pipeline,
-        "model_name": "RandomForestClassifier",
+        "pipeline": primary_pipeline,
+        "model_name": primary_eval.model_name,
         "feature_columns": selected_features,
         "numeric_columns": numeric_cols,
         "categorical_columns": categorical_cols,
+        "multi_label_columns": ml_cols,
         "target_column": target_column,
         "label_classes": sorted(y.unique().tolist()),
+        "is_calibrated": False,
+        "score_type": "model_score",
         "dataset_info": {
             "source": dataset_source,
             "description": dataset_description,
@@ -411,19 +678,25 @@ def train_and_evaluate(
             "validation_warnings": all_warnings,
         },
         "metrics": {
-            "accuracy": rf_eval.accuracy,
-            "macro_f1": rf_eval.macro_f1,
-            "train_size": rf_eval.train_size,
-            "test_size": rf_eval.test_size,
-            "labels": rf_eval.labels,
-            "classification_report": rf_eval.classification_report_text,
-            "confusion_matrix": rf_eval.confusion_matrix,
+            "accuracy": primary_eval.accuracy,
+            "macro_f1": primary_eval.macro_f1,
+            "weighted_f1": primary_eval.weighted_f1,
+            "precision_macro": primary_eval.precision_macro,
+            "recall_macro": primary_eval.recall_macro,
+            "top_3_accuracy": primary_eval.top_3_accuracy,
+            "train_size": primary_eval.train_size,
+            "test_size": primary_eval.test_size,
+            "labels": primary_eval.labels,
+            "classification_report": primary_eval.classification_report_text,
+            "confusion_matrix": primary_eval.confusion_matrix,
         },
         "comparison": [
             {
                 "model_name": ev.model_name,
                 "accuracy": ev.accuracy,
                 "macro_f1": ev.macro_f1,
+                "weighted_f1": ev.weighted_f1,
+                "top_3_accuracy": ev.top_3_accuracy,
             }
             for ev in evaluations
         ],
@@ -432,58 +705,175 @@ def train_and_evaluate(
     return bundle, evaluations
 
 
-def save_model(bundle: dict[str, Any], path: str | Path = DEFAULT_MODEL_PATH) -> Path:
-    """Persist a trained model bundle with Joblib."""
-    out_path = Path(path)
+def validate_model_metadata(metadata: Any) -> tuple[bool, list[str]]:
+    """Validate required fields and types inside model metadata JSON or bundle dict."""
+    errors: list[str] = []
+    if not isinstance(metadata, dict):
+        return False, ["Model metadata must be a dictionary."]
+
+    missing = [k for k in REQUIRED_METADATA_FIELDS if k not in metadata or metadata[k] in (None, "", [])]
+    if missing:
+        errors.append(f"Model metadata missing required field(s): {', '.join(missing)}.")
+
+    if "feature_columns" in metadata and not isinstance(metadata["feature_columns"], list):
+        errors.append("`feature_columns` must be a list.")
+    if "label_classes" in metadata and (
+        not isinstance(metadata["label_classes"], list) or len(metadata["label_classes"]) < 2
+    ):
+        errors.append("`label_classes` must be a list with at least 2 classes.")
+
+    return len(errors) == 0, errors
+
+
+def save_model_metadata(
+    bundle: dict[str, Any],
+    metadata_path: str | Path = DEFAULT_METADATA_PATH,
+) -> Path:
+    """Save secret-free model metadata JSON beside persisted model artifacts."""
+    dataset_info = bundle.get("dataset_info", {})
+    meta = {
+        "model_name": bundle.get("model_name", ""),
+        "dataset_source": dataset_info.get("source", "Unspecified"),
+        "dataset_description": dataset_info.get("description", ""),
+        "is_synthetic": bool(dataset_info.get("is_synthetic", False)),
+        "feature_columns": bundle.get("feature_columns", []),
+        "numeric_columns": bundle.get("numeric_columns", []),
+        "categorical_columns": bundle.get("categorical_columns", []),
+        "multi_label_columns": bundle.get("multi_label_columns", []),
+        "target_column": bundle.get("target_column", ""),
+        "label_classes": bundle.get("label_classes", []),
+        "is_calibrated": bool(bundle.get("is_calibrated", False)),
+        "score_type": bundle.get("score_type", "model_score"),
+        "metrics": bundle.get("metrics", {}),
+        "comparison": bundle.get("comparison", []),
+        "trained_at": bundle.get("trained_at", ""),
+    }
+    out_path = Path(metadata_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(bundle, out_path)
+    out_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return out_path
 
 
-def load_model(path: str | Path = DEFAULT_MODEL_PATH) -> dict[str, Any]:
-    """Load a previously saved Joblib model bundle."""
+def save_model(
+    bundle: dict[str, Any],
+    path: str | Path = DEFAULT_MODEL_PATH,
+    save_metadata: bool = True,
+) -> Path:
+    """Persist a trained model bundle with Joblib (and optional metadata JSON)."""
+    out_path = Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(bundle, out_path)
+    clear_model_cache()
+    if save_metadata:
+        save_model_metadata(bundle, out_path.parent / "model_metadata.json")
+    return out_path
+
+
+def load_model(path: str | Path = DEFAULT_MODEL_PATH, use_cache: bool = True) -> dict[str, Any]:
+    """Load and validate a previously saved Joblib model bundle (with mtime caching)."""
     model_path = Path(path)
     if not model_path.is_file():
         raise FileNotFoundError(
-            f"No trained career prediction model found at `{model_path}`. "
-            "Train a model on a documented dataset first."
+            f"No trained career prediction model found at `{model_path.name}`. "
+            "Train a model on a verified real dataset first."
         )
+
+    mtime = model_path.stat().st_mtime
+    cache_key = (str(model_path.resolve()), mtime)
+    if use_cache and cache_key in _MODEL_CACHE:
+        return _MODEL_CACHE[cache_key]
+
     bundle = joblib.load(model_path)
     if not isinstance(bundle, dict) or "pipeline" not in bundle:
-        raise ValueError(f"Model file `{model_path}` does not contain a valid CareerLens AI model bundle.")
+        raise ValueError(f"Model file `{model_path.name}` does not contain a valid CareerLens AI model bundle.")
+
+    meta_ok, meta_errors = validate_model_metadata(
+        {
+            "model_name": bundle.get("model_name"),
+            "dataset_source": bundle.get("dataset_info", {}).get("source", bundle.get("dataset_source")),
+            "feature_columns": bundle.get("feature_columns"),
+            "label_classes": bundle.get("label_classes"),
+            "trained_at": bundle.get("trained_at"),
+        }
+    )
+    if not meta_ok:
+        raise ValueError("Incompatible model metadata: " + " | ".join(meta_errors))
+
+    if use_cache:
+        _MODEL_CACHE[cache_key] = bundle
     return bundle
 
 
-def get_model_status(path: str | Path = DEFAULT_MODEL_PATH) -> dict[str, Any]:
-    """Check whether a trained model exists and return metadata without raising."""
+def get_model_status(
+    path: str | Path = DEFAULT_MODEL_PATH,
+    onnx_path: str | Path = DEFAULT_ONNX_PATH,
+    metadata_path: str | Path = DEFAULT_METADATA_PATH,
+) -> dict[str, Any]:
+    """Check whether a verified trained model artifact exists without raising."""
     model_path = Path(path)
-    if not model_path.is_file():
-        return {
-            "available": False,
-            "path": str(model_path),
-            "message": "No trained model artifact found yet in `models/career_model.joblib`.",
-        }
+    if model_path.is_file():
+        try:
+            bundle = load_model(model_path)
+            dataset_info = bundle.get("dataset_info", {})
+            return {
+                "available": True,
+                "format": "joblib",
+                "path": str(model_path.name),
+                "model_name": bundle.get("model_name", "Unknown"),
+                "feature_columns": bundle.get("feature_columns", []),
+                "label_classes": bundle.get("label_classes", []),
+                "dataset_source": dataset_info.get("source", "Unspecified"),
+                "is_synthetic": bool(dataset_info.get("is_synthetic", False)),
+                "is_calibrated": bool(bundle.get("is_calibrated", False)),
+                "score_type": bundle.get("score_type", "model_score"),
+                "trained_at": bundle.get("trained_at", "Unknown"),
+                "message": f"Loaded {bundle.get('model_name', 'model')} from `{model_path.name}`.",
+            }
+        except Exception as exc:
+            return {
+                "available": False,
+                "path": str(model_path.name),
+                "message": f"Model file exists but could not be loaded: {exc}",
+            }
 
-    try:
-        bundle = load_model(model_path)
-        dataset_info = bundle.get("dataset_info", {})
-        return {
-            "available": True,
-            "path": str(model_path),
-            "model_name": bundle.get("model_name", "Unknown"),
-            "feature_columns": bundle.get("feature_columns", []),
-            "label_classes": bundle.get("label_classes", []),
-            "dataset_source": dataset_info.get("source", "Unspecified"),
-            "is_synthetic": dataset_info.get("is_synthetic", False),
-            "trained_at": bundle.get("trained_at", "Unknown"),
-            "message": f"Loaded {bundle.get('model_name', 'model')} from `{model_path.name}`.",
-        }
-    except Exception as exc:
-        return {
-            "available": False,
-            "path": str(model_path),
-            "message": f"Model file exists but could not be loaded: {exc}",
-        }
+    onnx_file = Path(onnx_path)
+    meta_file = Path(metadata_path)
+    if onnx_file.is_file():
+        if not meta_file.is_file():
+            return {
+                "available": False,
+                "path": str(onnx_file.name),
+                "message": f"ONNX file `{onnx_file.name}` found, but required `model_metadata.json` is missing.",
+            }
+        try:
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            ok, errs = validate_model_metadata(meta)
+            if not ok:
+                return {
+                    "available": False,
+                    "path": str(onnx_file.name),
+                    "message": "ONNX metadata validation failed: " + " | ".join(errs),
+                }
+            return {
+                "available": False,
+                "path": str(onnx_file.name),
+                "message": (
+                    f"ONNX artifact `{onnx_file.name}` detected with valid metadata; "
+                    "run parity verification before enabling ONNX inference."
+                ),
+            }
+        except Exception as exc:
+            return {
+                "available": False,
+                "path": str(onnx_file.name),
+                "message": f"Could not read ONNX metadata: {exc}",
+            }
+
+    return {
+        "available": False,
+        "path": "models/career_model.joblib",
+        "message": "No trained model artifact found yet in `models/career_model.joblib`.",
+    }
 
 
 def extract_preferred_careers(assessment: dict[str, Any]) -> list[str]:
@@ -523,9 +913,9 @@ def predict_career(
     model_path: str | Path = DEFAULT_MODEL_PATH,
     top_k: int = 3,
 ) -> PredictionResult:
-    """Predict career path(s) using the trained Joblib model.
+    """Predict career path(s) using a verified trained Joblib model.
 
-    Never returns fake predictions if the model file is missing or incompatible.
+    Never returns fake predictions if the model file is missing, invalid, or incompatible.
     """
     model_file = Path(model_path)
     if not model_file.is_file():
@@ -533,8 +923,7 @@ def predict_career(
             available=False,
             message=(
                 "No trained ML model is available yet (`models/career_model.joblib` was not found). "
-                "Add a real, documented student career dataset to `data/` and train the model using "
-                "`modules/career_predictor.py` before running predictions."
+                "Add a verified, real labelled dataset and train the model before running ML predictions."
             ),
         )
 
@@ -549,12 +938,16 @@ def predict_career(
     pipeline: Any = bundle["pipeline"]
     expected_cols: list[str] = bundle.get("feature_columns", [])
     dataset_info = bundle.get("dataset_info", {})
+    is_calibrated = bool(bundle.get("is_calibrated", False))
+    score_type = "calibrated_probability" if is_calibrated else "model_score"
+    trained_classes = [str(c) for c in bundle.get("label_classes", [])]
+    absent_categories = [c for c in EXPECTED_TARGET_CATEGORIES if c not in trained_classes]
     warnings: list[str] = []
 
     row_data: dict[str, Any] = {}
     missing_cols: list[str] = []
     for col in expected_cols:
-        if col in user_features:
+        if col in user_features and user_features[col] is not None:
             row_data[col] = user_features[col]
         else:
             row_data[col] = np.nan
@@ -564,6 +957,11 @@ def predict_career(
         warnings.append(
             f"The trained model expects feature(s) not provided by the current form: "
             f"{', '.join(missing_cols)}. Pipeline imputation was used."
+        )
+    if absent_categories:
+        warnings.append(
+            f"This model was not trained on {len(absent_categories)} CareerLens category/categories: "
+            f"{', '.join(absent_categories)}."
         )
 
     input_df = pd.DataFrame([row_data])
@@ -585,6 +983,9 @@ def predict_career(
             model_name=bundle.get("model_name", "Unknown"),
             dataset_source=dataset_info.get("source", "Unspecified"),
             is_synthetic=bool(dataset_info.get("is_synthetic", False)),
+            score_type=score_type,
+            is_calibrated=is_calibrated,
+            absent_categories=absent_categories,
             message="Prediction generated from the loaded trained ML model.",
             warnings=warnings,
         )

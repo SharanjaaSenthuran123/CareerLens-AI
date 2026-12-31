@@ -171,3 +171,34 @@ The application starts cleanly even if `GEMINI_API_KEY`, Tesseract OCR, or a tra
 - **Tesseract OCR:** Must be installed separately on Windows for image and scanned-PDF OCR.
 - **Skill Matching:** Uses a transparent, curated taxonomy and reference role checklists; uncommon or domain-specific skills outside the taxonomy should be added manually.
 - **Gemini AI:** Requires a valid `GEMINI_API_KEY` and an accessible `GEMINI_MODEL` in `.env`.
+
+
+---
+
+## Official Occupational Reference Integration (Phase 2 & Phase 3)
+
+The **Skill Gap Analysis** page (`pages/3_Skill_Gap_Analysis.py`) now integrates official occupational reference profiles from **ESCO v1.2.1** and **O\*NET 31.1** alongside the existing curated checklist view:
+
+- **Deduplication:** Category profiles deduplicate strictly on `(careerlens_category, source_system, skill_id)` (`4,972` raw unified rows → `4,568` unique category-source-skill entries), preserving all contributing occupation IDs, mapping types, and confidence levels.
+- **Source Separation:** ESCO (`essential`/`optional`) and O\*NET (`IM` 1–5, `LV` 0–7, `Hot Technology`) metrics remain distinct with no fabricated composite probabilities.
+- **Modules:** `modules/occupational_data_loader.py`, `modules/skill_normalizer.py`, `modules/occupational_profiles.py`.
+- **Documentation & Validation:** See `documentation/phase2_dataset_report.md`, `documentation/phase2_final_audit.md`, `documentation/phase2_final_validation.md`, and `documentation/phase3_implementation_report.md`.
+- **Tests:** Run `python tests/test_phase3_integration.py` inside the activated virtual environment.
+
+### Data Attribution Notices
+
+- **ESCO:** *This service uses the ESCO classification of the European Commission.* (Reused under Commission Decision 2011/833/EU; filtered and mapped to CareerLens AI categories.)
+- **O\*NET 31.1:** This project includes information from the O\*NET 31.1 Database by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under the CC BY 4.0 license (https://creativecommons.org/licenses/by/4.0/). O\*NET® is a trademark of USDOL/ETA. CareerLens AI has modified all or some of this information. USDOL/ETA has not approved, endorsed, or tested these modifications.
+
+
+---
+
+## Machine Learning Career Prediction Status (Phase 4)
+
+- **ML Infrastructure:** Extended in `modules/career_predictor.py` with a formal `ASSESSMENT_FEATURE_SCHEMA`, `MultiLabelListEncoder`, leakage guards, stratified/group-aware splitting, 5 candidate algorithms (`DummyClassifier`, `DecisionTreeClassifier`, `RandomForestClassifier`, `LogisticRegression`, `SVC`), secret-free `model_metadata.json` validation, `mtime`-cached loading, and honest score/calibration labelling.
+- **Dataset Preparation CLI:** `scripts/prepare_ml_dataset.py` (inspect, deduplicate, remove leakage columns, apply explicit reviewed label mappings).
+- **Current Training Status:** **Not trained / blocked** — no verified real student-outcome dataset is currently present in `data/`, and Windows Application Control blocks specific `scikit-learn` C-extension DLLs locally. No synthetic student data or fake model artifacts are included.
+- **Assessment Fallback:** When no trained model exists, `pages/1_Career_Assessment.py` clearly reports ML unavailability and displays Phase 3 official ESCO/O\*NET skill-overlap counts as a **separate** reference (never labelled as ML predictions).
+- **Phase 4 Documentation:** `documentation/phase4_dataset_feasibility.md`, `documentation/phase4_model_evaluation.md`, and `documentation/phase4_implementation_report.md`.
+- **Tests:** Run `python tests/test_phase4_ml.py` inside the activated `venv`.
+- **Windows Run Command:** If `streamlit.exe` is blocked by Application Control, run `python -m streamlit run app.py`.
