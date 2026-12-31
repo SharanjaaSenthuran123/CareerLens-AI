@@ -141,7 +141,6 @@ SKILL_ALIASES: dict[str, str] = {
     "ml": "Machine Learning",
     "dl": "Deep Learning",
     "natural language processing": "NLP",
-    "cv": "Computer Vision",
     "sklearn": "Scikit-learn",
     "scikit learn": "Scikit-learn",
     "tf": "TensorFlow",
@@ -474,6 +473,47 @@ def _pattern_matches_text(term: str, text: str, case_sensitive: bool = False) ->
     return re.search(pattern, text, flags=flags) is not None
 
 
+def _matches_single_letter_language(canonical: str, text: str) -> bool:
+    """Detect standalone single-letter languages (C, R) only in credible programming contexts.
+
+    Avoids false positives on headings, grades, or initials such as 'Grade C', 'Section C',
+    'Appendix C', 'R. Smith', or 'R&D'.
+    """
+    if canonical == "C":
+        # Direct C programming phrasing (e.g., 'C programming', 'C language', 'C/C++', 'ANSI C', 'Embedded C').
+        if re.search(
+            r"(?<![A-Za-z0-9])(?:(?:ANSI|ISO|Embedded)\s+C|C\s+(?:programming|language|code|compiler|developer|engineer)|C\s*/\s*C\+\+|C\+\+\s*/\s*C)(?![A-Za-z0-9+#])",
+            text,
+            flags=re.IGNORECASE,
+        ):
+            return True
+        # Explicit skill-list / languages line containing standalone uppercase 'C' (not C++ or C#).
+        for line in text.splitlines():
+            if re.search(r"\b(?:skills?|languages?|programming|tech\s*stack|proficient|experience|tools?)\b", line, flags=re.IGNORECASE):
+                if re.search(r"(?:^|[,:;•|/(&\s])C(?=[,;/|)&]|\s+(?:and|or)\b|$)", line):
+                    if not re.search(r"\b(?:grade|section|appendix|part|option|class|level)\s+C\b", line, flags=re.IGNORECASE):
+                        return True
+        return False
+
+    if canonical == "R":
+        # Direct R phrasing (e.g., 'R programming', 'R language', 'RStudio', 'Tidyverse').
+        if re.search(
+            r"(?<![A-Za-z0-9])(?:R\s+(?:programming|language|Studio|script|scripts|package|packages|Shiny)|RStudio)(?![A-Za-z0-9])",
+            text,
+            flags=re.IGNORECASE,
+        ):
+            return True
+        # Explicit skill-list / languages line containing standalone uppercase 'R' (not 'R&D' or 'R.').
+        for line in text.splitlines():
+            if re.search(r"\b(?:skills?|languages?|programming|tech\s*stack|analytics|statistics|proficient|tools?)\b", line, flags=re.IGNORECASE):
+                if re.search(r"(?:^|[,:;•|/(]\s*|\s(?:and|or)\s)R(?=[,;/|)]|\s+(?:and|or)\b|$)", line):
+                    if not re.search(r"\bR\s*&\s*D\b|\bR\.\s*[A-Z]|\b(?:grade|section|appendix|part)\s+R\b", line, flags=re.IGNORECASE):
+                        return True
+        return False
+
+    return False
+
+
 def extract_skills_from_text(text: str) -> dict[str, list[str]]:
     """Extract canonical skills present in free text, grouped by category.
 
@@ -493,19 +533,20 @@ def extract_skills_from_text(text: str) -> dict[str, list[str]]:
         if canonical in _CASE_SENSITIVE_SINGLE_TOKENS:
             # Avoid false positives on single-letter prose unless phrased with language context.
             if canonical == "Go":
-                if re.search(r"\b(Go|Golang)\b(?:\s+(?:language|programming|developer|engineer|backend))|\b(?:Skills?|Languages?|Tech Stack|Tools?)[^\n]{0,80}\bGo\b", text):
+                if re.search(
+                    r"\b(Go|Golang)\b(?:\s+(?:language|programming|developer|engineer|backend))|\b(?:Skills?|Languages?|Tech Stack|Tools?)[^\n]{0,80}\bGo\b",
+                    text,
+                ):
                     _record(canonical)
-            else:
-                if re.search(rf"(?<![A-Za-z0-9+#/]){re.escape(canonical)}(?![A-Za-z0-9+#/])", text):
-                    # Require non-trivial casing match for single-letter R / C.
-                    if _pattern_matches_text(canonical, text, case_sensitive=True):
-                        _record(canonical)
+            elif _matches_single_letter_language(canonical, text):
+                _record(canonical)
         elif _pattern_matches_text(canonical, text, case_sensitive=False):
             _record(canonical)
 
-    # Check explicit aliases (skip ultra-short ambiguous aliases like 'cv' / 'py' in free text
-    # unless explicitly formatted as uppercase abbreviations).
-    uppercase_strict_aliases = {"ml", "dl", "cv", "tf", "js", "ts", "py", "dsa"}
+    # Check explicit aliases (skip ultra-short ambiguous aliases unless explicitly uppercase).
+    # Note: 'cv' is intentionally excluded from SKILL_ALIASES so resume headings ('CV') do not
+    # falsely trigger 'Computer Vision'.
+    uppercase_strict_aliases = {"ml", "dl", "tf", "js", "ts", "py", "dsa"}
     for alias, canonical in SKILL_ALIASES.items():
         if alias in uppercase_strict_aliases:
             if _pattern_matches_text(alias.upper(), text, case_sensitive=True):

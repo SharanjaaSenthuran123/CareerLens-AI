@@ -8,7 +8,12 @@ import streamlit as st
 
 from gemini.career_assistant import explain_career_prediction, generate_career_recommendations
 from gemini.gemini_client import get_gemini_config
-from modules.career_predictor import get_model_status, predict_career, prepare_assessment_features
+from modules.career_predictor import (
+    extract_preferred_careers,
+    get_model_status,
+    predict_career,
+    prepare_assessment_features,
+)
 from modules.skill_matcher import CAREER_SKILL_PROFILES, SKILL_CATALOG, normalize_skill_list
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -49,6 +54,12 @@ def _split_custom(raw: str) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+def _extract_custom_entries(existing_items: list[str], standard_options: list[str]) -> list[str]:
+    """Preserve previously saved custom entries that are not in the standard multiselect options."""
+    standard_lower = {opt.lower() for opt in standard_options}
+    return [item for item in existing_items if item.lower() not in standard_lower]
+
+
 def main() -> None:
     st.set_page_config(page_title="Career Assessment | CareerLens AI", page_icon="🎯", layout="wide")
     load_styles()
@@ -84,6 +95,8 @@ def main() -> None:
     career_options = sorted(CAREER_SKILL_PROFILES.keys())
 
     existing = st.session_state.get("assessment_profile", {})
+    existing_custom_tech = _extract_custom_entries(existing.get("technical_skills", []), tech_options)
+    existing_custom_langs = _extract_custom_entries(existing.get("programming_languages", []), language_options)
 
     with st.form("career_assessment_form", clear_on_submit=False):
         col_left, col_right = st.columns(2)
@@ -108,6 +121,7 @@ def main() -> None:
             )
             custom_tech = st.text_input(
                 "Additional Technical Skills (comma-separated)",
+                value=", ".join(existing_custom_tech),
                 placeholder="e.g., LangChain, Spark, Blender",
             )
             selected_languages = st.multiselect(
@@ -117,6 +131,7 @@ def main() -> None:
             )
             custom_languages = st.text_input(
                 "Additional Programming Languages (comma-separated)",
+                value=", ".join(existing_custom_langs),
                 placeholder="e.g., Julia, Dart",
             )
 
@@ -183,6 +198,7 @@ def main() -> None:
             }
             st.session_state["assessment_profile"] = profile
             st.session_state["prepared_ml_features"] = prepare_assessment_features(profile)
+            st.session_state["preferred_careers_context"] = extract_preferred_careers(profile)
             st.success("Assessment validated and saved to your session.")
 
     profile = st.session_state.get("assessment_profile")
@@ -219,7 +235,14 @@ def main() -> None:
                 st.info(warning_msg)
 
         with st.expander("Inspect Prepared ML Feature Payload"):
+            st.caption(
+                "Note: `preferred_careers` are kept separately for contextual recommendations and "
+                "excluded from ML features to prevent target leakage."
+            )
             st.json(features)
+            preferred_ctx = extract_preferred_careers(profile)
+            if preferred_ctx:
+                st.write(f"**Preferred Careers (context only):** {', '.join(preferred_ctx)}")
 
         st.markdown('<div class="cl-divider"></div>', unsafe_allow_html=True)
         st.markdown('<div class="cl-section-title">AI Explanation &amp; Exploration (Gemini)</div>', unsafe_allow_html=True)

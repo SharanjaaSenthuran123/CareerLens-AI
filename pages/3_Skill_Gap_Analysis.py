@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
 import plotly.graph_objects as go
@@ -30,8 +31,11 @@ def _render_badges(skills: list[str], badge_class: str) -> None:
     if not skills:
         st.caption("None")
         return
-    html = " ".join(f'<span class="cl-badge {badge_class}">{skill}</span>' for skill in skills)
-    st.markdown(html, unsafe_allow_html=True)
+    safe_cls = html.escape(str(badge_class), quote=True)
+    rendered = " ".join(
+        f'<span class="cl-badge {safe_cls}">{html.escape(str(skill), quote=True)}</span>' for skill in skills
+    )
+    st.markdown(rendered, unsafe_allow_html=True)
 
 
 def _build_donut_chart(matched: int, missing: int, title: str) -> go.Figure:

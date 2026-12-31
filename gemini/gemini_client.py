@@ -14,10 +14,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ENV_PATH = PROJECT_ROOT / ".env"
+_MANAGED_ENV_KEYS = ("GEMINI_API_KEY", "GEMINI_MODEL")
+_LOADED_ENV_MTIME: Optional[float] = None
 
 try:
     from google import genai
@@ -67,12 +69,38 @@ class GeminiConnectionStatus:
     error_type: Optional[str] = None
 
 
-def _reload_env() -> None:
-    """Load `.env` from the project root if it exists without overriding shell vars."""
-    if ENV_PATH.is_file():
+def _reload_env(force: bool = False) -> None:
+    """Safely load `.env` and refresh Gemini variables when `.env` changes on disk.
+
+    - Initial load preserves explicit shell environment variables (`override=False`).
+    - If `.env` is modified (mtime changes) or `force=True`, only `GEMINI_API_KEY` and
+      `GEMINI_MODEL` are refreshed from `.env` without logging or exposing secret values.
+    """
+    global _LOADED_ENV_MTIME
+
+    if not ENV_PATH.is_file():
+        if _LOADED_ENV_MTIME is None or force:
+            load_dotenv(override=False)
+        return
+
+    try:
+        current_mtime = ENV_PATH.stat().st_mtime
+    except OSError:
+        current_mtime = None
+
+    if _LOADED_ENV_MTIME is None and not force:
         load_dotenv(dotenv_path=ENV_PATH, override=False)
-    else:
-        load_dotenv(override=False)
+        _LOADED_ENV_MTIME = current_mtime
+        return
+
+    if force or current_mtime != _LOADED_ENV_MTIME:
+        parsed = dotenv_values(ENV_PATH)
+        for key in _MANAGED_ENV_KEYS:
+            if key in parsed and parsed[key] is not None:
+                os.environ[key] = str(parsed[key])
+            else:
+                os.environ.pop(key, None)
+        _LOADED_ENV_MTIME = current_mtime
 
 
 def get_gemini_config() -> GeminiConfig:

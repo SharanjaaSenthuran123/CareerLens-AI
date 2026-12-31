@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import math
 from pathlib import Path
 from typing import Any, Optional
 
@@ -20,6 +21,7 @@ import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "career_model.joblib"
+LEAKAGE_PRONE_FEATURES = {"preferred_career_interests", "preferred_careers"}
 
 
 @dataclass
@@ -80,12 +82,30 @@ def validate_dataset(
     target_column: str,
     feature_columns: Optional[list[str]] = None,
 ) -> DatasetValidationResult:
-    """Validate structure, target distribution, and missingness of a dataset."""
+    """Validate structure, schema integrity, target distribution, and missingness of a dataset."""
     errors: list[str] = []
     warnings: list[str] = []
 
-    if df is None or df.empty:
-        return DatasetValidationResult(is_valid=False, errors=["Dataset is empty."])
+    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
+        return DatasetValidationResult(is_valid=False, errors=["Dataset must be a non-empty DataFrame."])
+
+    if not isinstance(target_column, str) or not target_column.strip():
+        return DatasetValidationResult(
+            is_valid=False,
+            row_count=len(df),
+            column_count=len(df.columns),
+            errors=["Target column name must be a non-empty string."],
+        )
+
+    if df.columns.duplicated().any():
+        dup_cols = sorted(set(str(c) for c in df.columns[df.columns.duplicated()]))
+        errors.append(f"Dataset contains duplicate column name(s): {', '.join(dup_cols)}.")
+        return DatasetValidationResult(
+            is_valid=False,
+            row_count=len(df),
+            column_count=len(df.columns),
+            errors=errors,
+        )
 
     if target_column not in df.columns:
         errors.append(f"Target column `{target_column}` is missing from the dataset.")
@@ -96,18 +116,50 @@ def validate_dataset(
             errors=errors,
         )
 
-    cols_to_check = feature_columns if feature_columns else [c for c in df.columns if c != target_column]
+    if feature_columns is not None:
+        if not feature_columns:
+            errors.append("Provided `feature_columns` list is empty.")
+            cols_to_check: list[str] = []
+        else:
+            if len(set(feature_columns)) != len(feature_columns):
+                errors.append("`feature_columns` contains duplicate column names.")
+            if target_column in feature_columns:
+                errors.append(
+                    f"Target column `{target_column}` must not be included in `feature_columns` (target leakage)."
+                )
+            cols_to_check = list(feature_columns)
+    else:
+        cols_to_check = [c for c in df.columns if c != target_column]
+
     missing_cols = [c for c in cols_to_check if c not in df.columns]
     if missing_cols:
         errors.append(f"Requested feature columns not found: {', '.join(missing_cols)}")
 
+    leakage_cols = sorted(c for c in cols_to_check if str(c).strip().lower() in LEAKAGE_PRONE_FEATURES)
+    if leakage_cols:
+        errors.append(
+            f"Potential target leakage column(s) found in features: {', '.join(leakage_cols)}. "
+            "Exclude user preferred-career fields from ML training features and keep them only for contextual recommendations."
+        )
+
     if not cols_to_check:
         errors.append("No feature columns are available for training.")
 
-    target_series = df[target_column].dropna().astype(str)
+    present_feature_cols = [c for c in cols_to_check if c in df.columns and c != target_column]
+    all_null_cols = [c for c in present_feature_cols if df[c].isna().all()]
+    if all_null_cols:
+        errors.append(f"Feature column(s) contain only missing values: {', '.join(all_null_cols)}.")
+
+    target_series = df[target_column].dropna().astype(str).str.strip()
+    target_series = target_series[target_series != ""]
     class_counts = target_series.value_counts().to_dict()
     if len(class_counts) < 2:
-        errors.append("Target column must contain at least 2 distinct career classes.")
+        errors.append("Target column must contain at least 2 distinct non-empty career classes.")
+
+    if len(target_series) < 4:
+        errors.append(
+            f"Dataset has only {len(target_series)} labelled row(s); at least 4 labelled rows are required to split train and test sets."
+        )
 
     small_classes = [cls for cls, count in class_counts.items() if count < 5]
     if small_classes:
@@ -116,12 +168,12 @@ def validate_dataset(
             "stratified splitting or generalization may be limited."
         )
 
-    null_targets = int(df[target_column].isna().sum())
+    null_targets = int(len(df) - len(target_series))
     if null_targets > 0:
-        warnings.append(f"{null_targets} row(s) have missing target labels and will be dropped.")
+        warnings.append(f"{null_targets} row(s) have missing or blank target labels and will be dropped.")
 
     missing_values = {
-        col: int(df[col].isna().sum()) for col in cols_to_check if col in df.columns and df[col].isna().sum() > 0
+        col: int(df[col].isna().sum()) for col in present_feature_cols if df[col].isna().sum() > 0
     }
     if missing_values:
         warnings.append(
@@ -138,6 +190,52 @@ def validate_dataset(
         warnings=warnings,
         errors=errors,
     )
+
+
+def resolve_split_strategy(y: pd.Series, test_size: float) -> tuple[bool, Optional[str]]:
+    """Determine whether stratified train/test splitting is valid for `y` and `test_size`.
+
+    Returns (use_stratify, warning_message_or_none). Raises ValueError for impossible splits.
+    """
+    if not (0.0 < test_size < 1.0):
+        raise ValueError(f"`test_size` must be strictly between 0 and 1 (got {test_size}).")
+
+    clean_y = y.dropna().astype(str)
+    n_samples = len(clean_y)
+    class_counts = clean_y.value_counts()
+    n_classes = len(class_counts)
+
+    if n_samples < 2:
+        raise ValueError(f"Cannot split dataset with only {n_samples} sample(s).")
+    if n_classes < 2:
+        raise ValueError("Cannot split dataset with fewer than 2 target classes.")
+
+    test_count = math.ceil(n_samples * test_size)
+    train_count = n_samples - test_count
+    if test_count < 1 or train_count < 1:
+        raise ValueError(
+            f"Invalid split for {n_samples} sample(s) with test_size={test_size}: "
+            f"train={train_count}, test={test_count}."
+        )
+
+    min_class_count = int(class_counts.min())
+    if min_class_count < 2:
+        return (
+            False,
+            f"Stratified split disabled: smallest class has only {min_class_count} sample(s) (requires at least 2).",
+        )
+    if test_count < n_classes:
+        return (
+            False,
+            f"Stratified split disabled: test set size ({test_count}) is smaller than the number of classes ({n_classes}).",
+        )
+    if train_count < n_classes:
+        return (
+            False,
+            f"Stratified split disabled: train set size ({train_count}) is smaller than the number of classes ({n_classes}).",
+        )
+
+    return True, None
 
 
 def select_feature_types(
@@ -257,11 +355,16 @@ def train_and_evaluate(
 
     selected_features = feature_columns if feature_columns else [c for c in df.columns if c != target_column]
     clean_df = df.dropna(subset=[target_column]).copy()
+    clean_df[target_column] = clean_df[target_column].astype(str).str.strip()
+    clean_df = clean_df[clean_df[target_column] != ""]
     X = clean_df[selected_features]
-    y = clean_df[target_column].astype(str)
+    y = clean_df[target_column]
 
-    min_class_count = int(y.value_counts().min())
-    stratify = y if min_class_count >= 2 else None
+    use_stratify, split_warning = resolve_split_strategy(y, test_size=test_size)
+    stratify = y if use_stratify else None
+    all_warnings = list(validation.warnings)
+    if split_warning:
+        all_warnings.append(split_warning)
 
     X_train, X_test, y_train, y_test = train_test_split(
         X,
@@ -305,7 +408,7 @@ def train_and_evaluate(
             "description": dataset_description,
             "is_synthetic": is_synthetic,
             "total_rows_used": len(clean_df),
-            "validation_warnings": validation.warnings,
+            "validation_warnings": all_warnings,
         },
         "metrics": {
             "accuracy": rf_eval.accuracy,
@@ -383,12 +486,24 @@ def get_model_status(path: str | Path = DEFAULT_MODEL_PATH) -> dict[str, Any]:
         }
 
 
+def extract_preferred_careers(assessment: dict[str, Any]) -> list[str]:
+    """Return user-selected preferred careers separately for contextual recommendations only.
+
+    Kept separate from `prepare_assessment_features()` to prevent target leakage into ML models.
+    """
+    preferred = assessment.get("preferred_careers", []) or []
+    return [str(c).strip() for c in preferred if str(c).strip()]
+
+
 def prepare_assessment_features(assessment: dict[str, Any]) -> dict[str, Any]:
-    """Convert Career Assessment form data into a clean feature dictionary ready for ML inference."""
+    """Convert Career Assessment form data into a clean feature dictionary ready for ML inference.
+
+    Intentionally excludes `preferred_careers` / `preferred_career_interests` to avoid target
+    leakage; use `extract_preferred_careers()` when passing preferences as recommendation context.
+    """
     tech_skills = assessment.get("technical_skills", []) or []
     languages = assessment.get("programming_languages", []) or []
     interests = assessment.get("areas_of_interest", []) or []
-    preferred = assessment.get("preferred_careers", []) or []
 
     return {
         "education_level": assessment.get("education_level", ""),
@@ -400,7 +515,6 @@ def prepare_assessment_features(assessment: dict[str, Any]) -> dict[str, Any]:
         "areas_of_interest": ", ".join(interests),
         "problem_solving_rating": int(assessment.get("problem_solving", 3)),
         "communication_rating": int(assessment.get("communication", 3)),
-        "preferred_career_interests": ", ".join(preferred),
     }
 
 

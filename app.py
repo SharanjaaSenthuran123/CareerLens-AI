@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
 import streamlit as st
@@ -118,8 +119,8 @@ def main() -> None:
             f"""
             <div class="cl-status-card">
                 <div class="cl-status-label">ML Career Predictor</div>
-                <div class="cl-status-value">{detail}</div>
-                <span class="cl-badge {badge_cls}">{label}</span>
+                <div class="cl-status-value">{html.escape(str(detail), quote=True)}</div>
+                <span class="cl-badge {badge_cls}">{html.escape(str(label), quote=True)}</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -133,8 +134,8 @@ def main() -> None:
             f"""
             <div class="cl-status-card">
                 <div class="cl-status-label">CV Analysis &amp; OCR</div>
-                <div class="cl-status-value">{detail}</div>
-                <span class="cl-badge {badge_cls}">{label}</span>
+                <div class="cl-status-value">{html.escape(str(detail), quote=True)}</div>
+                <span class="cl-badge {badge_cls}">{html.escape(str(label), quote=True)}</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -162,8 +163,8 @@ def main() -> None:
             f"""
             <div class="cl-status-card">
                 <div class="cl-status-label">Google Gemini AI</div>
-                <div class="cl-status-value">{detail}</div>
-                <span class="cl-badge {badge_cls}">{label}</span>
+                <div class="cl-status-value">{html.escape(str(detail), quote=True)}</div>
+                <span class="cl-badge {badge_cls}">{html.escape(str(label), quote=True)}</span>
             </div>
             """,
             unsafe_allow_html=True,

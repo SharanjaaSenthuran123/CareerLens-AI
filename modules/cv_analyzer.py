@@ -11,6 +11,16 @@ from typing import Optional
 
 ALLOWED_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png"}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ENV_PATH = PROJECT_ROOT / ".env"
+
+try:
+    from dotenv import load_dotenv
+
+    DOTENV_AVAILABLE = True
+except ImportError:
+    load_dotenv = None
+    DOTENV_AVAILABLE = False
 
 try:
     import pymupdf as fitz
@@ -96,10 +106,21 @@ class CVAnalysisResult:
     error: Optional[str] = None
 
 
+def _ensure_env_loaded() -> None:
+    """Load `.env` independently so `TESSERACT_CMD` is honored even if Gemini hasn't run."""
+    if not DOTENV_AVAILABLE or load_dotenv is None:
+        return
+    if ENV_PATH.is_file():
+        load_dotenv(dotenv_path=ENV_PATH, override=False)
+    else:
+        load_dotenv(override=False)
+
+
 def _candidate_tesseract_paths() -> list[Path]:
     """Return common locations where Tesseract OCR may be installed on Windows."""
+    _ensure_env_loaded()
     candidates: list[Path] = []
-    env_cmd = os.getenv("TESSERACT_CMD")
+    env_cmd = (os.getenv("TESSERACT_CMD") or "").strip()
     if env_cmd:
         candidates.append(Path(env_cmd))
 
