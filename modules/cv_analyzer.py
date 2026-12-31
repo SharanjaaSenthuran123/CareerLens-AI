@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -9,8 +10,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+logger = logging.getLogger(__name__)
+
 ALLOWED_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png"}
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB upload limit
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ENV_PATH = PROJECT_ROOT / ".env"
 
@@ -87,6 +91,24 @@ class TesseractStatus:
     install_instructions: str = WINDOWS_TESSERACT_INSTALL_INSTRUCTIONS
 
 
+INVALID_CV_WARNING = (
+    "This document does not appear to be a CV or Resume. Please upload a valid CV."
+)
+
+
+@dataclass
+class CVValidationResult:
+    """Explainable multi-indicator assessment of whether extracted text is a CV/resume."""
+
+    is_valid_cv: bool
+    confidence: str
+    score: int
+    threshold: int = 5
+    positive_signals: list[str] = field(default_factory=list)
+    negative_signals: list[str] = field(default_factory=list)
+    reason: str = ""
+
+
 @dataclass
 class CVAnalysisResult:
     """Structured result returned after processing an uploaded CV."""
@@ -104,6 +126,7 @@ class CVAnalysisResult:
     ocr_available: bool = False
     warnings: list[str] = field(default_factory=list)
     error: Optional[str] = None
+    validation: Optional[CVValidationResult] = None
 
 
 def _ensure_env_loaded() -> None:
@@ -175,8 +198,12 @@ def detect_tesseract() -> TesseractStatus:
     )
 
 
-def validate_uploaded_file(filename: str, file_bytes: bytes) -> tuple[bool, str, str]:
-    """Validate uploaded file extension and non-empty payload."""
+def validate_uploaded_file(
+    filename: str,
+    file_bytes: bytes,
+    max_size_bytes: int = MAX_FILE_SIZE_BYTES,
+) -> tuple[bool, str, str]:
+    """Validate uploaded file extension, non-empty payload, and maximum file size."""
     if not filename:
         return False, "", "No filename was provided."
 
@@ -187,6 +214,15 @@ def validate_uploaded_file(filename: str, file_bytes: bytes) -> tuple[bool, str,
 
     if not file_bytes:
         return False, ext, "The uploaded file appears to be empty."
+
+    if len(file_bytes) > max_size_bytes:
+        max_mb = max_size_bytes / (1024 * 1024)
+        actual_mb = len(file_bytes) / (1024 * 1024)
+        return (
+            False,
+            ext,
+            f"File is too large ({actual_mb:.1f} MB). Maximum allowed size is {max_mb:.0f} MB.",
+        )
 
     return True, ext, ""
 
@@ -248,14 +284,14 @@ def preprocess_image_for_ocr(image_input):
     return processed, Image.fromarray(processed)
 
 
-def _run_ocr_on_pil_image(pil_image) -> tuple[str, object]:
-    """Run OpenCV preprocessing + pytesseract OCR on a PIL Image."""
+def _run_ocr_on_pil_image(pil_image, lang: str = "eng") -> tuple[str, object]:
+    """Run OpenCV preprocessing + pytesseract OCR (default English) on a PIL Image."""
     status = detect_tesseract()
     if not status.available:
         raise RuntimeError(status.message)
 
     processed, preview_pil = preprocess_image_for_ocr(pil_image)
-    ocr_text = pytesseract.image_to_string(processed, config="--oem 3 --psm 6")
+    ocr_text = pytesseract.image_to_string(processed, lang=lang, config="--oem 3 --psm 6")
     return ocr_text, preview_pil
 
 
@@ -294,6 +330,7 @@ def extract_text_from_image(
     try:
         original_pil = Image.open(BytesIO(file_bytes)).convert("RGB")
     except Exception as exc:
+        logger.warning("Failed to decode uploaded image '%s': %s", filename, exc)
         return (
             CVAnalysisResult(
                 success=False,
@@ -359,6 +396,7 @@ def extract_text_from_image(
             preprocessed_pil,
         )
     except Exception as exc:
+        logger.warning("OCR failed for image '%s': %s", filename, exc)
         return (
             CVAnalysisResult(
                 success=False,
@@ -405,6 +443,7 @@ def extract_text_from_pdf(
     try:
         doc = fitz.open(stream=file_bytes, filetype="pdf")
     except Exception as exc:
+        logger.warning("Failed to open PDF '%s': %s", filename, exc)
         return CVAnalysisResult(
             success=False,
             filename=filename,
@@ -546,6 +585,7 @@ def extract_text_from_pdf(
             error=None if ocr_cleaned else "No readable text was found in the scanned PDF.",
         )
     except Exception as exc:
+        logger.warning("Error reading PDF '%s': %s", filename, exc)
         return CVAnalysisResult(
             success=False,
             filename=filename,
@@ -556,6 +596,286 @@ def extract_text_from_pdf(
         )
     finally:
         doc.close()
+
+
+def _match_heading_line(lines: list[str], patterns: tuple[str, ...]) -> Optional[str]:
+    """Match a short section heading line (tolerating bullets, numbering, pipes, stars, and colons)."""
+    combined = r"^(?:" + "|".join(patterns) + r")(?:\s*[:\|\-\u2013\u2014].{0,25})?$"
+    rx = re.compile(combined, re.IGNORECASE)
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or len(stripped) > 70:
+            continue
+        # Strip decorative markdown/banner borders and leading numbering/bullets.
+        cleaned_hdr = re.sub(r"^[\-\*\u2022\#\=\_\|~\d\.\)\s]+", "", stripped)
+        cleaned_hdr = re.sub(r"[\-\*\u2022\#\=\_\|~:\s]+$", "", cleaned_hdr)
+        if not cleaned_hdr or len(cleaned_hdr) > 65:
+            continue
+        if rx.match(cleaned_hdr):
+            return stripped
+    return None
+
+
+def validate_cv_document(text: str, threshold: int = 5) -> CVValidationResult:
+    """Conservatively check whether extracted text resembles a genuine CV or Resume.
+
+    Uses multiple weighted structural indicators (explicit CV/Resume labels, contact info,
+    section headings, degree/date patterns) minus strong non-CV indicators (academic report,
+    research paper, assignment, or invoice structure). Never relies on filenames or a single
+    generic word such as 'skills', 'communication', 'teamwork', or 'education'.
+    """
+    cleaned = clean_extracted_text(text or "")
+    if len(cleaned) < 25 or len(cleaned.split()) < 4:
+        return CVValidationResult(
+            is_valid_cv=False,
+            confidence="low",
+            score=0,
+            threshold=threshold,
+            negative_signals=["Document contains too little readable text to be a CV or Resume."],
+            reason=INVALID_CV_WARNING,
+        )
+
+    lines = [ln.strip() for ln in cleaned.split("\n") if ln.strip()]
+    lower = cleaned.lower()
+    top_window = "\n".join(lines[:12])
+
+    score = 0
+    positive_signals: list[str] = []
+    negative_signals: list[str] = []
+    distinct_categories: set[str] = set()
+
+    # 1. Explicit CV / Resume title or label (avoiding false match on 'computer vision')
+    if re.search(
+        r"(?im)^\s*(?:[\-\*\u2022\|\s]{0,4})(?:curriculum\s+vitae|r[eé]sum[eé]|bio[\-\s]?data|c\.?\s*v\.?)(?:\s*[:\|\-\u2013\u2014].{0,35})?$",
+        top_window,
+    ) or re.search(r"\b(?:curriculum\s+vitae|r[eé]sum[eé])\b", top_window, re.IGNORECASE):
+        score += 3
+        positive_signals.append("Explicit CV/Resume title or header")
+        distinct_categories.add("title")
+
+    # 2. Contact information patterns (capped at +4 so a brochure/cover page cannot pass alone)
+    contact_points = 0
+    if re.search(r"\b[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}\b", cleaned):
+        contact_points += 2
+        positive_signals.append("Contact email address")
+    if re.search(
+        r"(?:(?<!\d)(?:\+\d{1,3}[\s\-\.]?)?(?:\(?\d{2,4}\)?[\s\-\.]){1,3}\d{3,5}(?!\d))",
+        cleaned,
+    ):
+        # Confirm matched phone-like segments actually carry >= 7 digits and aren't just dates/years
+        phone_candidates = re.findall(
+            r"(?<!\d)(?:\+\d{1,3}[\s\-\.]?)?(?:\(?\d{2,4}\)?[\s\-\.]){1,3}\d{3,5}(?!\d)",
+            cleaned,
+        )
+        valid_phone = False
+        for cand in phone_candidates:
+            digits = re.sub(r"\D", "", cand)
+            if 7 <= len(digits) <= 15 and not re.fullmatch(r"(19|20)\d{2}(19|20)\d{2}", digits):
+                valid_phone = True
+                break
+        if valid_phone:
+            contact_points += 2
+            positive_signals.append("Contact phone number")
+    if re.search(
+        r"\b(?:linkedin\.com/in/|github\.com/|gitlab\.com/|behance\.net/|kaggle\.com/|dribbble\.com/)\S*",
+        cleaned,
+        re.IGNORECASE,
+    ):
+        contact_points += 2
+        positive_signals.append("Professional profile link (LinkedIn/GitHub/portfolio)")
+
+    if contact_points > 0:
+        score += min(contact_points, 4)
+        distinct_categories.add("contact")
+
+    # 3. Resume / CV section headings (line-anchored, NOT prose word hits)
+    section_defs: list[tuple[str, str, int, tuple[str, ...]]] = [
+        (
+            "education",
+            "Education / Qualifications section heading",
+            2,
+            (
+                r"education(?:al)?(?:\s+background|\s+qualifications|\s+history)?",
+                r"academic\s+(?:background|qualifications|history|profile)",
+                r"qualifications",
+            ),
+        ),
+        (
+            "skills",
+            "Skills / Technical Skills section heading",
+            2,
+            (
+                r"(?:technical|core|key|relevant|professional|soft|digital|programming)?\s*skills(?:\s*(?:&|and)\s*(?:competencies|tools|technologies|interests|languages))?",
+                r"core\s+competencies",
+                r"technical\s+(?:stack|proficiencies|expertise)",
+                r"tools\s*(?:&|and)\s*technologies",
+                r"programming\s+languages",
+                r"areas\s+of\s+expertise",
+            ),
+        ),
+        (
+            "experience",
+            "Work / Professional Experience section heading",
+            2,
+            (
+                r"(?:work|professional|employment|career|industry|relevant|practical)?\s*experience",
+                r"employment\s+history",
+                r"work\s+history",
+                r"internships?(?:\s+experience)?",
+            ),
+        ),
+        (
+            "projects",
+            "Projects section heading",
+            2,
+            (
+                r"(?:academic|personal|selected|key|university|software|major|notable)?\s*projects?",
+            ),
+        ),
+        (
+            "summary",
+            "Professional Summary / Career Objective section heading",
+            2,
+            (
+                r"(?:professional|career|personal|executive)?\s*summary",
+                r"(?:career|professional)\s+objective",
+                r"objective",
+                r"(?:personal\s+)?profile",
+                r"about\s+me",
+            ),
+        ),
+        (
+            "certifications",
+            "Certifications / Awards section heading",
+            1,
+            (
+                r"certifications?(?:\s*(?:&|and)\s*(?:licenses|courses|training))?",
+                r"certificates?",
+                r"licenses?\s*(?:&|and)\s*certifications?",
+                r"(?:honors?|honours?|awards?)(?:\s*(?:&|and)\s*achievements?)?",
+                r"achievements?",
+            ),
+        ),
+        (
+            "supporting",
+            "Supporting CV section (Languages/Volunteer/Referees)",
+            1,
+            (
+                r"referees?",
+                r"references\s+available",
+                r"languages?(?:\s+known)?",
+                r"volunteer(?:ing)?(?:\s+experience)?",
+                r"extra[\-\s]?curricular(?:\s+activities)?",
+                r"activities\s*(?:&|and)\s*leadership",
+            ),
+        ),
+    ]
+
+    for cat_id, label, pts, pats in section_defs:
+        matched_line = _match_heading_line(lines, pats)
+        if matched_line:
+            score += pts
+            positive_signals.append(f"{label} (`{matched_line[:40]}`)")
+            distinct_categories.add(cat_id)
+
+    # 4. Degree / credential tokens and employment/education date ranges (supporting evidence only)
+    has_degree = bool(
+        re.search(
+            r"\b(?:b\.?\s?sc\.?|m\.?\s?sc\.?|b\.?\s?eng\.?|b\.?\s?a\.?|m\.?\s?a\.?|b\.?\s?tech|m\.?\s?tech|"
+            r"bachelor\s+of|master\s+of|ph\.?\s?d\.?|cgpa|gpa|undergraduate)\b",
+            cleaned,
+            re.IGNORECASE,
+        )
+    )
+    has_date_range = bool(
+        re.search(
+            r"\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?(19|20)\d{2}"
+            r"\s*(?:\-|–|—|to)\s*"
+            r"(?:present|current|ongoing|now|(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?(19|20)\d{2})\b",
+            cleaned,
+            re.IGNORECASE,
+        )
+    )
+    if has_degree and distinct_categories:
+        score += 1
+        positive_signals.append("Academic degree or GPA indicator")
+    if has_date_range and distinct_categories:
+        score += 1
+        positive_signals.append("Timeline / date-range entries")
+
+    # 5. Negative non-CV document indicators (reports, assignments, research papers, invoices)
+    has_intro = bool(_match_heading_line(lines, (r"introduction", r"background\s*(?:&|and)?\s*context")))
+    has_conclusion = bool(_match_heading_line(lines, (r"conclusion(?:s)?(?:\s*(?:&|and)\s*recommendations?)?",)))
+    if has_intro and has_conclusion:
+        score -= 4
+        negative_signals.append("Contains report/paper Introduction and Conclusion sections")
+
+    report_patterns: list[tuple[str, str, int]] = [
+        (r"\babstract\b", "Academic paper/report Abstract section", 3),
+        (r"\bliterature\s+review\b", "Literature Review section", 3),
+        (r"\b(?:research\s+)?methodology\b", "Methodology section", 3),
+        (r"\btable\s+of\s+contents\b", "Table of Contents", 3),
+        (r"\blist\s+of\s+(?:figures|tables)\b", "List of Figures/Tables", 3),
+        (r"\b(?:mini[\-\s]?report|mini[\-\s]?project\s+report|project\s+report|lab\s+report|final\s+report|term\s+paper|coursework|assignment\s+\d*|thesis|dissertation)\b", "Academic report / assignment / thesis terminology", 4),
+        (r"\b(?:submitted\s+(?:by|to)|course\s+code|module\s+code|student\s+id|registration\s+no\.?|prepared\s+for|instructor\s*:|lecturer\s*:)\b", "Academic submission metadata", 3),
+        (r"\b(?:problem\s+statement|case\s+study|findings\s+and\s+analysis|executive\s+summary|acknowledgements?)\b", "Report/case-study structure terminology", 2),
+        (r"\b(?:doi\s*:\s*10\.|issn\b|isbn\b|et\s+al\.|keywords\s*:)\b", "Research publication metadata (DOI/ISSN/et al./Keywords)", 3),
+    ]
+    for pat, desc, penalty in report_patterns:
+        if re.search(pat, lower):
+            score -= penalty
+            negative_signals.append(desc)
+
+    # Academic reference citation density
+    bracket_cites = re.findall(r"\[\d{1,3}\]", cleaned)
+    author_year_cites = re.findall(r"\([A-Z][A-Za-z]+(?:\s+et\s+al\.?)?,?\s+(?:19|20)\d{2}\)", cleaned)
+    if len(bracket_cites) >= 3 or len(author_year_cites) >= 3:
+        score -= 3
+        negative_signals.append("Dense academic in-text citations detected")
+
+    # Invoice / billing / financial document markers
+    invoice_hits = sum(
+        1
+        for pat in (
+            r"\binvoice(?:\s+(?:no|number|#))?\b",
+            r"\bbill\s+to\b",
+            r"\bship\s+to\b",
+            r"\bsubtotal\b",
+            r"\b(?:total|amount)\s+due\b",
+            r"\bunit\s+price\b",
+            r"\bpurchase\s+order\b",
+            r"\bpayment\s+terms\b",
+            r"\bvat\b",
+        )
+        if re.search(pat, lower)
+    )
+    if invoice_hits >= 2:
+        score -= 6
+        negative_signals.append("Invoice / billing document indicators detected")
+
+    # Decision rule: require BOTH threshold score AND >= 2 distinct positive indicator categories
+    is_valid = (score >= threshold) and (len(distinct_categories) >= 2)
+    if is_valid and score >= 9:
+        confidence = "high"
+    elif is_valid:
+        confidence = "medium"
+    else:
+        confidence = "low"
+
+    if is_valid:
+        reason = "Document structure matches typical CV/Resume indicators."
+    else:
+        reason = INVALID_CV_WARNING
+
+    return CVValidationResult(
+        is_valid_cv=is_valid,
+        confidence=confidence,
+        score=score,
+        threshold=threshold,
+        positive_signals=positive_signals,
+        negative_signals=negative_signals,
+        reason=reason,
+    )
 
 
 def analyze_cv(
@@ -578,6 +898,11 @@ def analyze_cv(
             filename=filename,
             use_ocr_if_scanned=use_ocr_if_scanned,
         )
+        if result.success and result.cleaned_text:
+            result.validation = validate_cv_document(result.cleaned_text)
         return result, None, None
 
-    return extract_text_from_image(file_bytes=file_bytes, filename=filename)
+    result, orig_img, prep_img = extract_text_from_image(file_bytes=file_bytes, filename=filename)
+    if result.success and result.cleaned_text:
+        result.validation = validate_cv_document(result.cleaned_text)
+    return result, orig_img, prep_img

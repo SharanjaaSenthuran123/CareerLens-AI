@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Large external raw survey datasets (e.g., Stack Overflow 2024 CSV > 100 MB)
+data/external/
+# Large unquantized Option B proxy Joblib artifact (136 MB > GitHub 100 MB limit)
+models/option_b_proxy/career_model.joblib

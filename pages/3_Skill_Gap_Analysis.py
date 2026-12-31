@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,8 @@ import streamlit as st
 
 from gemini.career_assistant import generate_skill_gap_advice
 from gemini.gemini_client import get_gemini_config
+from modules.career_predictor import get_model_status
+from modules.cv_analyzer import detect_tesseract
 from modules.occupational_data_loader import load_occupational_dataset
 from modules.occupational_profiles import (
     CategoryOccupationalProfile,
@@ -29,14 +32,20 @@ from modules.skill_matcher import (
     compare_all_careers,
     get_all_known_skills,
 )
+from modules.ui_theme import (
+    get_plotly_theme,
+    inject_theme_css,
+    render_page_header,
+    render_section_heading,
+    render_sidebar,
+)
 
+logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-CSS_PATH = PROJECT_ROOT / "assets" / "styles.css"
 
 
 def load_styles() -> None:
-    if CSS_PATH.is_file():
-        st.markdown(f"<style>{CSS_PATH.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+    inject_theme_css()
 
 
 def _render_badges(skills: list[str], badge_class: str) -> None:
@@ -69,33 +78,36 @@ def _get_cached_official_data() -> tuple[dict[str, Any], dict[str, CategoryOccup
 
 
 def _build_donut_chart(matched: int, missing: int, title: str) -> go.Figure:
+    pt = get_plotly_theme()
     fig = go.Figure(
         data=[
             go.Pie(
                 labels=["Matched", "Missing"],
                 values=[matched, missing],
-                hole=0.64,
-                marker=dict(colors=["#3B82F6", "#312E81"]),
+                hole=0.66,
+                marker=dict(colors=[pt["matched"], pt["missing"]]),
                 textinfo="value",
-                textfont=dict(color="#F8FAFC", size=14),
+                textfont=dict(color=pt["text"], size=13),
+                hoverlabel=dict(bgcolor=pt["hover_bg"], bordercolor=pt["hover_border"], font=dict(color=pt["text"])),
             )
         ]
     )
     total = matched + missing
     pct = round((matched / total * 100.0) if total else 0.0, 1)
     fig.update_layout(
-        title=dict(text=title, font=dict(color="#F8FAFC", size=15)),
-        annotations=[dict(text=f"{pct}%", x=0.5, y=0.5, font=dict(size=20, color="#E2E8F0"), showarrow=False)],
+        title=dict(text=title, font=dict(color=pt["text"], size=15)),
+        annotations=[dict(text=f"<b>{pct}%</b>", x=0.5, y=0.5, font=dict(size=20, color=pt["text"]), showarrow=False)],
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        legend=dict(font=dict(color="#CBD5E1"), orientation="h", y=-0.12),
-        margin=dict(t=46, b=30, l=16, r=16),
-        height=270,
+        legend=dict(font=dict(color=pt["muted"]), orientation="h", y=-0.12),
+        margin=dict(t=48, b=30, l=16, r=16),
+        height=275,
     )
     return fig
 
 
 def _build_career_comparison_chart(comparisons) -> go.Figure:
+    pt = get_plotly_theme()
     careers = [c.target_career for c in reversed(comparisons)]
     overall = [c.overall_match_pct for c in reversed(comparisons)]
 
@@ -106,54 +118,57 @@ def _build_career_comparison_chart(comparisons) -> go.Figure:
             orientation="h",
             marker=dict(
                 color=overall,
-                colorscale=[[0.0, "#312E81"], [0.5, "#2563EB"], [1.0, "#7C3AED"]],
+                colorscale=pt["colorscale"],
                 cmin=0,
                 cmax=100,
             ),
             text=[f"{val:.1f}%" for val in overall],
             textposition="outside",
-            textfont=dict(color="#E2E8F0"),
+            textfont=dict(color=pt["text"], size=12),
+            hoverlabel=dict(bgcolor=pt["hover_bg"], bordercolor=pt["hover_border"], font=dict(color=pt["text"])),
         )
     )
     fig.update_layout(
         title=dict(
-            text="Curated Reference Skill Checklist Overlap Across Careers (Rule-Based)",
-            font=dict(color="#F8FAFC", size=15),
+            text="Skill Checklist Overlap Across Career Paths",
+            font=dict(color=pt["text"], size=15),
         ),
-        xaxis=dict(range=[0, 112], title="Weighted Overlap (%)", color="#CBD5E1", gridcolor="rgba(148,163,184,0.16)"),
-        yaxis=dict(color="#E2E8F0"),
+        xaxis=dict(range=[0, 114], title="Weighted Overlap (%)", color=pt["muted"], gridcolor=pt["grid"]),
+        yaxis=dict(color=pt["text"]),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        margin=dict(t=50, b=40, l=10, r=20),
-        height=390,
+        margin=dict(t=52, b=42, l=10, r=24),
+        height=400,
     )
     return fig
 
 
 def _build_official_group_chart(res: OfficialSkillGapResult) -> go.Figure:
+    pt = get_plotly_theme()
     groups = [g for g in SKILL_GROUPS if (res.matched_by_group.get(g) or res.missing_by_group.get(g))]
     matched_counts = [len(res.matched_by_group.get(g, [])) for g in groups]
     missing_counts = [len(res.missing_by_group.get(g, [])) for g in groups]
 
     fig = go.Figure(
         data=[
-            go.Bar(name="Matched (Unique)", x=groups, y=matched_counts, marker_color="#3B82F6"),
-            go.Bar(name="Missing / Unstated", x=groups, y=missing_counts, marker_color="#312E81"),
+            go.Bar(name="Matched (Unique)", x=groups, y=matched_counts, marker_color=pt["matched"]),
+            go.Bar(name="Missing / Unstated", x=groups, y=missing_counts, marker_color=pt["missing"]),
         ]
     )
     fig.update_layout(
         barmode="stack",
         title=dict(
-            text=f"{res.careerlens_category} — Unique Official Skills by Group (ESCO + O*NET Separate IDs)",
-            font=dict(color="#F8FAFC", size=15),
+            text=f"{res.careerlens_category} — Official Skills by Category",
+            font=dict(color=pt["text"], size=15),
         ),
-        xaxis=dict(color="#E2E8F0"),
-        yaxis=dict(title="Unique (Source, Skill ID) Count", color="#CBD5E1", gridcolor="rgba(148,163,184,0.16)"),
-        legend=dict(font=dict(color="#CBD5E1"), orientation="h", y=-0.2),
+        xaxis=dict(color=pt["text"]),
+        yaxis=dict(title="Number of Skills", color=pt["muted"], gridcolor=pt["grid"]),
+        legend=dict(font=dict(color=pt["muted"]), orientation="h", y=-0.2),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        margin=dict(t=50, b=50, l=20, r=20),
-        height=330,
+        hoverlabel=dict(bgcolor=pt["hover_bg"], bordercolor=pt["hover_border"], font=dict(color=pt["text"])),
+        margin=dict(t=52, b=52, l=20, r=20),
+        height=335,
     )
     return fig
 
@@ -200,38 +215,38 @@ def _render_official_profile_tab(
     official_profiles: dict[str, CategoryOccupationalProfile],
 ) -> None:
     if not meta["available"]:
+        logger.error("Official occupational reference dataset unavailable: %s", meta.get("errors", []))
         st.error(
-            "**Official Occupational Reference Dataset Unavailable**\n\n"
-            + "\n".join(f"- {err}" for err in meta["errors"])
+            "**Occupational Skill Profiles Are Currently Unavailable**\n\n"
+            "Please try again later. You can still review your skills using the **Curated Checklist View** tab."
         )
         return
 
-    for warn_msg in meta.get("warnings", [])[:3]:
-        st.warning(warn_msg)
+    for warn_msg in meta.get("warnings", []):
+        logger.warning("Occupational dataset warning: %s", warn_msg)
 
     official_profile = official_profiles.get(target_career)
     if not official_profile:
-        st.warning(f"No official reference profile found for `{target_career}`.")
+        st.warning(f"No skill profile is currently available for **{target_career}**.")
         return
 
     res = match_student_to_profile(active_skills, official_profile, onet_high_importance_threshold=3.5)
 
     if not active_skills:
         st.info(
-            "No student skills are currently loaded, so matched counts are `0`. "
-            "You can still inspect the official ESCO & O*NET occupational profile below, "
+            "No skills are loaded yet, so matched counts are currently 0. "
+            "You can still explore the official ESCO & O*NET skill profile below, "
             "or add skills via **Career Assessment**, **CV Analysis**, or manual selection above."
         )
 
     st.caption(
-        "Skills are deduplicated strictly on `(careerlens_category, source_system, skill_id)` so "
-        "overlapping occupations never double-count a skill. **ESCO** (`essential`/`optional`) and "
-        "**O*NET** (`IM` 1–5, `LV` 0–7, `Hot Technology`) are reported separately with zero fabricated "
-        "weights or job probabilities. Blank `LV` values are preserved honestly as `—`."
+        "Each official skill is counted once per source so overlapping occupations never inflate totals. "
+        "**ESCO** (essential/optional) and **O*NET** (importance 1–5, level 0–7, Hot Technology) are shown "
+        "separately with no invented scores or job probabilities. Unavailable ratings appear as —."
     )
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Unique Profile Skills", f"{res.total_profile_skills}", help=f"{official_profile.duplicates_collapsed} overlapping row(s) collapsed")
+    m1.metric("Unique Profile Skills", f"{res.total_profile_skills}", help="Duplicate skills across overlapping occupations are counted once.")
     m2.metric("ESCO Essential Matched", f"{res.esco_essential_matched} / {res.esco_essential_total}")
     m3.metric("O*NET IM ≥ 3.5 Matched", f"{res.onet_high_importance_matched} / {res.onet_high_importance_total}")
     m4.metric("O*NET Hot Tech Matched", f"{res.onet_hot_tech_matched} / {res.onet_hot_tech_total}")
@@ -253,7 +268,10 @@ def _render_official_profile_tab(
     st.plotly_chart(_build_official_group_chart(res), use_container_width=True)
 
     # Priority Gaps (Non-Gemini rule-based summary)
-    st.markdown('<div class="cl-section-title">Priority Missing Skills (Official Sources)</div>', unsafe_allow_html=True)
+    render_section_heading(
+        "Priority Missing Skills (Official Sources)",
+        "Focus on these high-value gaps first to strengthen your readiness for this career path.",
+    )
     p1, p2, p3 = st.columns(3)
     with p1:
         st.markdown("**ESCO Essential Gaps**")
@@ -275,7 +293,7 @@ def _render_official_profile_tab(
             st.caption(f"Showing first 15 of {len(res.priority_missing_onet_high_im)}. See tables below for all.")
 
     # Matched Skills Preview
-    st.markdown('<div class="cl-section-title">Matched Official Skills</div>', unsafe_allow_html=True)
+    render_section_heading("Matched Official Skills")
     if res.matched_skills:
         matched_df = _entries_to_df(res.matched_skills, "Matched")
         st.dataframe(matched_df, use_container_width=True, hide_index=True)
@@ -283,7 +301,7 @@ def _render_official_profile_tab(
         st.info("No official ESCO or O*NET entries matched your current normalized skill labels yet.")
 
     # Missing Skills Grouped by Technical / Software & Tools / Transferable
-    st.markdown('<div class="cl-section-title">Missing Official Skills by Group</div>', unsafe_allow_html=True)
+    render_section_heading("Missing Official Skills by Group")
     for group_name in SKILL_GROUPS:
         group_missing = res.missing_by_group.get(group_name, [])
         group_matched = res.matched_by_group.get(group_name, [])
@@ -300,11 +318,11 @@ def _render_official_profile_tab(
 
     # All-10-Category Comparison (raw counts only — no misleading composite %!)
     st.markdown('<div class="cl-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="cl-section-title">All 10 Career Categories — Official Reference Summary</div>', unsafe_allow_html=True)
+    render_section_heading("All 10 Career Categories — Official Reference Summary")
     st.caption(
-        "Displayed as **raw matched / total counts per source** because different categories map to different "
-        "numbers of ESCO/O*NET occupations (e.g., `Related occupation` parent codes contain larger pools). "
-        "These counts are NOT job probabilities or suitability rankings."
+        "Shown as **raw matched / total counts per source** because each category maps to a different "
+        "number of reference occupations (broader categories contain larger skill lists). "
+        "These counts are not job probabilities or suitability rankings."
     )
     summary_rows = summarize_all_categories(active_skills, official_profiles, onet_high_importance_threshold=3.5)
     display_cols = [
@@ -318,7 +336,7 @@ def _render_official_profile_tab(
     summary_df = pd.DataFrame(summary_rows)[display_cols]
     st.dataframe(summary_df, use_container_width=True, hide_index=True)
 
-    # Provenance & Mandatory Attribution
+    # Provenance & Mandatory Attribution (preserved verbatim)
     with st.expander(f"Official Contributing Occupations & Data Attribution ({len(official_profile.contributing_occupations)})"):
         prov_rows = [
             {
@@ -343,17 +361,17 @@ def _render_official_profile_tab(
             "endorsed, or tested these modifications."
         )
 
-    # Grounded Gemini Advice + Clear Fallback
+    # Grounded AI Advice + Clear Fallback
     st.markdown('<div class="cl-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="cl-section-title">AI Skill-Gap Guidance (Gemini — Grounded in Official Profiles)</div>', unsafe_allow_html=True)
+    render_section_heading("AI Skill-Gap Guidance")
     gemini_config = get_gemini_config()
     if not gemini_config.is_ready:
         st.info(
-            f"{gemini_config.status_message} "
-            "You can still use the prioritized ESCO Essential, O*NET Hot Technology, and O*NET High-Importance gaps above."
+            "The AI guidance assistant is currently unavailable. "
+            "You can still review your prioritized ESCO Essential, O*NET Hot Technology, and High-Importance gaps above."
         )
     else:
-        if st.button("Generate Gemini Advice from Official Profile", type="primary", key="btn_gemini_official"):
+        if st.button("Get AI Skill-Gap Advice", type="primary", key="btn_gemini_official"):
             matched_labels = [e.skill_label for e in res.matched_skills[:20]]
             missing_priority = (
                 [e.skill_label for e in res.priority_missing_esco_essential[:10]]
@@ -371,7 +389,7 @@ def _render_official_profile_tab(
                 f"Top missing ESCO essential: {', '.join(e.skill_label for e in res.priority_missing_esco_essential[:10]) or 'None'}\n"
                 f"Top missing O*NET Hot Tech: {', '.join(e.skill_label for e in res.priority_missing_onet_hot_tech[:10]) or 'None'}"
             )
-            with st.spinner("Generating tailored guidance grounded in ESCO & O*NET gaps..."):
+            with st.spinner("Generating personalized skill-gap advice..."):
                 resp = generate_skill_gap_advice(
                     target_career=res.careerlens_category,
                     matching_skills=matched_labels,
@@ -381,7 +399,7 @@ def _render_official_profile_tab(
                 )
             if resp.success:
                 st.markdown(resp.text)
-                st.caption(f"Generated using `{resp.model}` (grounded in official Phase 2 ESCO/O*NET data)")
+                st.caption("AI-generated guidance based on official ESCO and O*NET skill gaps — please verify alongside your own goals.")
             else:
                 st.error(resp.error)
 
@@ -414,8 +432,8 @@ def _render_curated_checklist_tab(
     }
 
     st.caption(
-        "Coverage formula: **70% Core Skills + 30% Supporting Skills** against a curated educational "
-        "reference checklist. This is a transparent rule-based metric, not an ML accuracy or hiring probability."
+        "Based on a weighted checklist (**70% core skills + 30% supporting skills**) for educational "
+        "exploration — not a hiring probability."
     )
 
     m1, m2, m3 = st.columns(3)
@@ -442,7 +460,7 @@ def _render_curated_checklist_tab(
             use_container_width=True,
         )
 
-    st.markdown('<div class="cl-section-title">Detailed Skill Breakdown</div>', unsafe_allow_html=True)
+    render_section_heading("Detailed Skill Breakdown")
     b1, b2 = st.columns(2)
     with b1:
         st.markdown("**Matching Core Skills**")
@@ -459,7 +477,7 @@ def _render_curated_checklist_tab(
         with st.expander(f"Additional Skills Outside This Role's Checklist ({len(gap.additional_skills)})"):
             _render_badges(gap.additional_skills, "cl-badge-purple")
 
-    st.markdown('<div class="cl-section-title">Rule-Based Improvement Recommendations</div>', unsafe_allow_html=True)
+    render_section_heading("Rule-Based Improvement Recommendations")
     for rec in gap.recommendations:
         st.markdown(f"- {rec}")
 
@@ -467,15 +485,15 @@ def _render_curated_checklist_tab(
     st.plotly_chart(_build_career_comparison_chart(all_comparisons), use_container_width=True)
 
     st.markdown('<div class="cl-divider"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="cl-section-title">AI Skill-Gap Recommendations (Gemini)</div>', unsafe_allow_html=True)
+    render_section_heading("AI Skill-Gap Recommendations")
     gemini_config = get_gemini_config()
     if not gemini_config.is_ready:
-        st.info(gemini_config.status_message)
+        st.info("The AI guidance assistant is currently unavailable. Please try again later.")
     else:
-        if st.button("Generate Gemini Improvement Advice", type="primary", key="btn_gemini_curated"):
+        if st.button("Get AI Improvement Advice", type="primary", key="btn_gemini_curated"):
             all_matched = gap.matching_core + gap.matching_supporting
             all_missing = gap.missing_core + gap.missing_supporting
-            with st.spinner("Generating tailored skill-gap recommendations..."):
+            with st.spinner("Generating personalized skill-gap recommendations..."):
                 resp = generate_skill_gap_advice(
                     target_career=gap.target_career,
                     matching_skills=all_matched,
@@ -484,7 +502,7 @@ def _render_curated_checklist_tab(
                 )
             if resp.success:
                 st.markdown(resp.text)
-                st.caption(f"Generated using `{resp.model}`")
+                st.caption("AI-generated guidance — please verify alongside your own goals.")
             else:
                 st.error(resp.error)
 
@@ -493,19 +511,22 @@ def main() -> None:
     st.set_page_config(page_title="Skill Gap Analysis | CareerLens AI", page_icon="🧩", layout="wide")
     load_styles()
 
-    st.markdown(
-        """
-        <div class="cl-hero-compact">
-            <span class="cl-eyebrow">Module 3 · Official Occupational &amp; NLP Matching</span>
-            <h1 class="cl-page-title">Skill Gap Analysis</h1>
-            <p class="cl-hero-desc">
-                Compare skills from your Career Assessment, uploaded CV, or manual selection against
-                both official <strong>ESCO v1.2.1 &amp; O*NET 31.1</strong> occupational profiles
-                (deduplicated per category/source/skill) and the curated educational checklist.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    render_sidebar(
+        active_page="skill_gap",
+        model_info=get_model_status(),
+        ocr_info=detect_tesseract(),
+        gemini_info=get_gemini_config(),
+    )
+
+    render_page_header(
+        eyebrow="Skill Insights",
+        title="Skill Gap Analysis",
+        description=(
+            "Compare skills from your Career Assessment, uploaded CV, or manual selection against "
+            "official ESCO & O*NET occupational skill profiles and a curated learning checklist "
+            "to pinpoint your next priorities."
+        ),
+        step_label="Step 3 of 4",
     )
 
     profile = st.session_state.get("assessment_profile") or {}
@@ -515,7 +536,7 @@ def main() -> None:
     )
     cv_skills = st.session_state.get("cv_skills") or []
 
-    st.markdown('<div class="cl-section-title">1. Skill Sources</div>', unsafe_allow_html=True)
+    render_section_heading("1. Skill Sources", "Combine your saved skills or add extras for quick comparison.")
     src1, src2, src3 = st.columns(3)
     with src1:
         use_assessment = st.checkbox(
@@ -548,12 +569,12 @@ def main() -> None:
         with st.expander(f"Active Normalized Student Skills ({len(active_skills)})", expanded=False):
             _render_badges(active_skills, "cl-badge-blue")
 
-    st.markdown('<div class="cl-section-title">2. Select Target Career</div>', unsafe_allow_html=True)
+    render_section_heading("2. Select Target Career")
     preferred = profile.get("preferred_careers") or []
     career_list = sorted(CAREER_SKILL_PROFILES.keys())
     default_career = preferred[0] if preferred and preferred[0] in career_list else career_list[0]
     target_career = st.selectbox(
-        "Target career profile (occupational skill-gap category, not an ML target label)",
+        "Target Career Path",
         options=career_list,
         index=career_list.index(default_career),
     )
@@ -578,6 +599,7 @@ def main() -> None:
             profile=profile,
         )
 
+    st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
     st.page_link("pages/4_Career_Roadmap.py", label="Proceed to Personalised Career Roadmap", icon="🗺️")
 
 

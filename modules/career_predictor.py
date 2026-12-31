@@ -26,8 +26,63 @@ import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "career_model.joblib"
+DEFAULT_OPTION_A_MODEL_PATH = PROJECT_ROOT / "models" / "option_a" / "career_model.joblib"
+DEFAULT_OPTION_B_PROXY_MODEL_PATH = PROJECT_ROOT / "models" / "option_b_proxy" / "career_model.joblib"
 DEFAULT_ONNX_PATH = PROJECT_ROOT / "models" / "career_model.onnx"
 DEFAULT_METADATA_PATH = PROJECT_ROOT / "models" / "model_metadata.json"
+
+# Exact Stack Overflow 2024 EdLevel mappings (verified against survey_results_public.csv).
+ASSESSMENT_TO_SO_EDLEVEL: dict[str, str] = {
+    "High School / A-Level": "Secondary school (e.g. American high school, German Realschule or Gymnasium, etc.)",
+    "Diploma / Associate Degree": "Associate degree (A.A., A.S., etc.)",
+    "Undergraduate (Year 1–2)": "Some college/university study without earning a degree",
+    "Undergraduate (Year 3–4)": "Some college/university study without earning a degree",
+    "Bachelor's Degree (Completed)": "Bachelor\u2019s degree (B.A., B.S., B.Eng., etc.)",
+    "Postgraduate / Master's Student": "Bachelor\u2019s degree (B.A., B.S., B.Eng., etc.)",
+    "Master's Degree or Higher": "Master\u2019s degree (M.A., M.S., M.Eng., MBA, etc.)",
+}
+
+# Explicit aliases from CareerLens assessment skill names to exact SO 2024 multi-hot tokens.
+SKILL_TO_SO_PROXY_ALIASES: dict[str, tuple[str, ...]] = {
+    "bash": ("bash/shell (all shells)",),
+    "shell": ("bash/shell (all shells)",),
+    "html": ("html/css",),
+    "css": ("html/css",),
+    "aws": ("amazon web services (aws)",),
+    "amazon web services": ("amazon web services (aws)",),
+    "azure": ("microsoft azure",),
+    "gcp": ("google cloud",),
+    "google cloud platform": ("google cloud",),
+    "pytorch": ("torch/pytorch",),
+    "torch": ("torch/pytorch",),
+    "scikit-learn": ("scikit-learn",),
+    "sklearn": ("scikit-learn",),
+    "spark": ("apache spark",),
+    "kafka": ("apache kafka",),
+    "hugging face": ("hugging face transformers",),
+    "transformers": ("hugging face transformers",),
+    "sql server": ("microsoft sql server",),
+    "mssql": ("microsoft sql server",),
+    "postgres": ("postgresql",),
+    "node": ("node.js",),
+    "nodejs": ("node.js",),
+    "vue": ("vue.js",),
+    "vuejs": ("vue.js",),
+    "next": ("next.js",),
+    "nextjs": ("next.js",),
+    "nuxt": ("nuxt.js",),
+    "spring": ("spring boot",),
+    "digitalocean": ("digital ocean",),
+    "k8s": ("kubernetes",),
+    "vb.net": ("visual basic (.net)",),
+    "dotnet": (".net (5+)",),
+    ".net": (".net (5+)",),
+    "unity": ("unity 3d",),
+    "unreal": ("unreal engine",),
+    "maven": ("maven (build tool)",),
+    "oci": ("oracle cloud infrastructure (oci)",),
+    "firestore": ("cloud firestore",),
+}
 
 LEAKAGE_PRONE_FEATURES: frozenset[str] = frozenset(
     {"preferred_career_interests", "preferred_careers"}
@@ -208,6 +263,10 @@ class PredictionResult:
     is_synthetic: Optional[bool] = None
     score_type: str = "model_score"
     is_calibrated: bool = False
+    is_proxy_model: bool = False
+    model_version: Optional[str] = None
+    model_path: Optional[str] = None
+    matched_feature_tokens: list[str] = field(default_factory=list)
     absent_categories: list[str] = field(default_factory=list)
     message: str = ""
     warnings: list[str] = field(default_factory=list)
@@ -804,36 +863,157 @@ def load_model(path: str | Path = DEFAULT_MODEL_PATH, use_cache: bool = True) ->
     return bundle
 
 
+def _display_model_path(model_path: Path) -> str:
+    """Return a clean repo-relative POSIX path when inside PROJECT_ROOT, else filename."""
+    try:
+        return model_path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return str(model_path.name)
+
+
+def resolve_active_model_path() -> tuple[Optional[Path], str]:
+    """Discover the active trained model artifact while keeping Option A and Option B separate.
+
+    Priority:
+    1. Option A default slot: `models/career_model.joblib`
+    2. Option A explicit directory: `models/option_a/career_model.joblib`
+    3. Option B proxy model: `models/option_b_proxy/career_model.joblib`
+    """
+    if DEFAULT_MODEL_PATH.is_file():
+        return DEFAULT_MODEL_PATH, "OPTION_A_DEFAULT"
+    if DEFAULT_OPTION_A_MODEL_PATH.is_file():
+        return DEFAULT_OPTION_A_MODEL_PATH, "OPTION_A_STUDENT"
+    if DEFAULT_OPTION_B_PROXY_MODEL_PATH.is_file():
+        return DEFAULT_OPTION_B_PROXY_MODEL_PATH, "OPTION_B_PROXY"
+    return None, "NONE"
+
+
+def map_assessment_to_proxy_features(
+    user_features: dict[str, Any],
+    bundle: dict[str, Any],
+) -> tuple[dict[str, Any], list[str], list[str]]:
+    """Map Career Assessment inputs into the Option B SO 2024 expanded multi-hot feature dict.
+
+    Strict integrity rules:
+    - Excludes `preferred_careers` / `preferred_career_interests`.
+    - Never fabricates missing student fields (`field_of_study`, `areas_of_interest`,
+      `problem_solving_rating`, `communication_rating`).
+    - Activates only exact tokens verified in `bundle['multi_hot_vocabs']`.
+    """
+    expected_cols: list[str] = list(bundle.get("feature_columns", []))
+    multi_hot_vocabs: dict[str, list[str]] = bundle.get("multi_hot_vocabs", {}) or {}
+    row_data: dict[str, Any] = {col: 0.0 for col in expected_cols}
+
+    raw_edu = str(user_features.get("education_level") or user_features.get("EdLevel") or "").strip()
+    if "EdLevel" in expected_cols:
+        if raw_edu in ASSESSMENT_TO_SO_EDLEVEL:
+            row_data["EdLevel"] = ASSESSMENT_TO_SO_EDLEVEL[raw_edu]
+        elif raw_edu in set(ASSESSMENT_TO_SO_EDLEVEL.values()):
+            row_data["EdLevel"] = raw_edu
+        else:
+            row_data["EdLevel"] = np.nan
+
+    # Build lookup from exact lowercase SO token -> list of feature column names
+    token_to_cols: dict[str, list[str]] = {}
+    for src_col, tokens in multi_hot_vocabs.items():
+        for tok in tokens:
+            tok_l = str(tok).strip().lower()
+            col_name = f"{src_col}__{tok_l}"
+            if col_name in row_data:
+                token_to_cols.setdefault(tok_l, []).append(col_name)
+
+    student_tokens = _parse_multi_label_cell(user_features.get("technical_skills", [])) + _parse_multi_label_cell(
+        user_features.get("programming_languages", [])
+    )
+
+    matched_tokens: list[str] = []
+    seen_matched: set[str] = set()
+    for raw_tok in student_tokens:
+        candidates = [raw_tok] + list(SKILL_TO_SO_PROXY_ALIASES.get(raw_tok, ()))
+        for cand in candidates:
+            if cand in token_to_cols:
+                for col_name in token_to_cols[cand]:
+                    row_data[col_name] = 1.0
+                if cand not in seen_matched:
+                    seen_matched.add(cand)
+                    matched_tokens.append(cand)
+
+    warnings: list[str] = [
+        "Option B proxy mode uses education level plus matching technology skills only. "
+        "`field_of_study`, `areas_of_interest`, `problem_solving_rating`, and `communication_rating` "
+        "are NOT used by this model (and are never fabricated)."
+    ]
+    if not matched_tokens:
+        warnings.append(
+            "None of your selected skills matched the Stack Overflow 2024 technology vocabulary; "
+            "the prediction reflects education level and class priors only."
+        )
+    return row_data, matched_tokens, warnings
+
+
 def get_model_status(
-    path: str | Path = DEFAULT_MODEL_PATH,
+    path: Optional[str | Path] = None,
     onnx_path: str | Path = DEFAULT_ONNX_PATH,
     metadata_path: str | Path = DEFAULT_METADATA_PATH,
+    allow_proxy_fallback: bool = True,
 ) -> dict[str, Any]:
-    """Check whether a verified trained model artifact exists without raising."""
-    model_path = Path(path)
+    """Check whether a verified trained model artifact exists without raising.
+
+    - If `path` is explicitly provided, ONLY that path is inspected (strict isolation for tests).
+    - If `path` is None, checks Option A slots first and then Option B proxy (`allow_proxy_fallback=True`).
+    """
+    explicit_path = path is not None
+    if explicit_path:
+        model_path = Path(path)
+        resolved_slot = "EXPLICIT"
+    elif allow_proxy_fallback:
+        found, resolved_slot = resolve_active_model_path()
+        model_path = found if found is not None else DEFAULT_MODEL_PATH
+    else:
+        if DEFAULT_MODEL_PATH.is_file():
+            model_path, resolved_slot = DEFAULT_MODEL_PATH, "OPTION_A_DEFAULT"
+        elif DEFAULT_OPTION_A_MODEL_PATH.is_file():
+            model_path, resolved_slot = DEFAULT_OPTION_A_MODEL_PATH, "OPTION_A_STUDENT"
+        else:
+            model_path, resolved_slot = DEFAULT_MODEL_PATH, "NONE"
+
     if model_path.is_file():
+        display_path = _display_model_path(model_path)
         try:
             bundle = load_model(model_path)
             dataset_info = bundle.get("dataset_info", {})
+            is_proxy = bool(bundle.get("is_proxy_model", False)) or resolved_slot == "OPTION_B_PROXY"
+            mode = bundle.get("mode") or ("OPTION_B_PROXY" if is_proxy else "OPTION_A_STUDENT")
+            model_name = bundle.get("model_name", "Unknown")
+            model_ver = bundle.get("model_version")
+            label_classes = [str(c) for c in bundle.get("label_classes", [])]
             return {
                 "available": True,
                 "format": "joblib",
-                "path": str(model_path.name),
-                "model_name": bundle.get("model_name", "Unknown"),
+                "path": display_path,
+                "model_name": model_name,
                 "feature_columns": bundle.get("feature_columns", []),
-                "label_classes": bundle.get("label_classes", []),
-                "dataset_source": dataset_info.get("source", "Unspecified"),
+                "feature_count": len(bundle.get("feature_columns", [])),
+                "label_classes": label_classes,
+                "dataset_source": dataset_info.get("source", bundle.get("dataset_source", "Unspecified")),
                 "is_synthetic": bool(dataset_info.get("is_synthetic", False)),
+                "is_proxy_model": is_proxy,
+                "model_version": model_ver,
+                "mode": mode,
                 "is_calibrated": bool(bundle.get("is_calibrated", False)),
                 "score_type": bundle.get("score_type", "model_score"),
                 "trained_at": bundle.get("trained_at", "Unknown"),
-                "message": f"Loaded {bundle.get('model_name', 'model')} from `{model_path.name}`.",
+                "message": (
+                    f"Loaded {'Option B proxy' if is_proxy else 'Option A'} {model_name}"
+                    f"{f' (v{model_ver})' if model_ver else ''} from `{display_path}` "
+                    f"({len(label_classes)} supported classes)."
+                ),
             }
         except Exception as exc:
             return {
                 "available": False,
-                "path": str(model_path.name),
-                "message": f"Model file exists but could not be loaded: {exc}",
+                "path": display_path,
+                "message": f"Model file exists at `{display_path}` but could not be loaded: {exc}",
             }
 
     onnx_file = Path(onnx_path)
@@ -871,8 +1051,10 @@ def get_model_status(
 
     return {
         "available": False,
-        "path": "models/career_model.joblib",
-        "message": "No trained model artifact found yet in `models/career_model.joblib`.",
+        "path": _display_model_path(model_path),
+        "message": (
+            f"No trained model artifact found at `{_display_model_path(model_path)}`."
+        ),
     }
 
 
@@ -910,19 +1092,36 @@ def prepare_assessment_features(assessment: dict[str, Any]) -> dict[str, Any]:
 
 def predict_career(
     user_features: dict[str, Any],
-    model_path: str | Path = DEFAULT_MODEL_PATH,
+    model_path: Optional[str | Path] = None,
     top_k: int = 3,
+    allow_proxy_fallback: bool = True,
 ) -> PredictionResult:
     """Predict career path(s) using a verified trained Joblib model.
 
     Never returns fake predictions if the model file is missing, invalid, or incompatible.
+    Automatically adapts Career Assessment features when running the Option B proxy model.
     """
-    model_file = Path(model_path)
+    if model_path is not None:
+        model_file = Path(model_path)
+        resolved_slot = "EXPLICIT"
+    elif allow_proxy_fallback:
+        found, resolved_slot = resolve_active_model_path()
+        model_file = found if found is not None else DEFAULT_MODEL_PATH
+    else:
+        if DEFAULT_MODEL_PATH.is_file():
+            model_file, resolved_slot = DEFAULT_MODEL_PATH, "OPTION_A_DEFAULT"
+        elif DEFAULT_OPTION_A_MODEL_PATH.is_file():
+            model_file, resolved_slot = DEFAULT_OPTION_A_MODEL_PATH, "OPTION_A_STUDENT"
+        else:
+            model_file, resolved_slot = DEFAULT_MODEL_PATH, "NONE"
+
+    display_path = _display_model_path(model_file)
     if not model_file.is_file():
         return PredictionResult(
             available=False,
+            model_path=display_path,
             message=(
-                "No trained ML model is available yet (`models/career_model.joblib` was not found). "
+                f"No trained ML model is available yet (`{display_path}` was not found). "
                 "Add a verified, real labelled dataset and train the model before running ML predictions."
             ),
         )
@@ -932,39 +1131,47 @@ def predict_career(
     except Exception as exc:
         return PredictionResult(
             available=False,
-            message=f"Could not load the trained model: {exc}",
+            model_path=display_path,
+            message=f"Could not load the trained model from `{display_path}`: {exc}",
         )
 
     pipeline: Any = bundle["pipeline"]
-    expected_cols: list[str] = bundle.get("feature_columns", [])
+    expected_cols: list[str] = list(bundle.get("feature_columns", []))
     dataset_info = bundle.get("dataset_info", {})
     is_calibrated = bool(bundle.get("is_calibrated", False))
+    is_proxy = bool(bundle.get("is_proxy_model", False)) or resolved_slot == "OPTION_B_PROXY"
     score_type = "calibrated_probability" if is_calibrated else "model_score"
     trained_classes = [str(c) for c in bundle.get("label_classes", [])]
     absent_categories = [c for c in EXPECTED_TARGET_CATEGORIES if c not in trained_classes]
     warnings: list[str] = []
+    matched_tokens: list[str] = []
 
-    row_data: dict[str, Any] = {}
-    missing_cols: list[str] = []
-    for col in expected_cols:
-        if col in user_features and user_features[col] is not None:
-            row_data[col] = user_features[col]
-        else:
-            row_data[col] = np.nan
-            missing_cols.append(col)
+    has_expanded_inputs = any(col in user_features for col in expected_cols if "__" in col)
+    if bundle.get("multi_hot_vocabs") and not has_expanded_inputs:
+        row_data, matched_tokens, proxy_warnings = map_assessment_to_proxy_features(user_features, bundle)
+        warnings.extend(proxy_warnings)
+    else:
+        row_data = {}
+        missing_cols: list[str] = []
+        for col in expected_cols:
+            if col in user_features and user_features[col] is not None:
+                row_data[col] = user_features[col]
+            else:
+                row_data[col] = np.nan
+                missing_cols.append(col)
+        if missing_cols:
+            warnings.append(
+                f"The trained model expects feature(s) not provided by the current form: "
+                f"{', '.join(missing_cols)}. Pipeline imputation was used."
+            )
 
-    if missing_cols:
-        warnings.append(
-            f"The trained model expects feature(s) not provided by the current form: "
-            f"{', '.join(missing_cols)}. Pipeline imputation was used."
-        )
     if absent_categories:
         warnings.append(
             f"This model was not trained on {len(absent_categories)} CareerLens category/categories: "
             f"{', '.join(absent_categories)}."
         )
 
-    input_df = pd.DataFrame([row_data])
+    input_df = pd.DataFrame([row_data]).reindex(columns=expected_cols)
 
     try:
         predicted = str(pipeline.predict(input_df)[0])
@@ -981,17 +1188,26 @@ def predict_career(
             predicted_career=predicted,
             top_recommendations=top_recs,
             model_name=bundle.get("model_name", "Unknown"),
-            dataset_source=dataset_info.get("source", "Unspecified"),
+            dataset_source=dataset_info.get("source", bundle.get("dataset_source", "Unspecified")),
             is_synthetic=bool(dataset_info.get("is_synthetic", False)),
+            is_proxy_model=is_proxy,
+            model_version=bundle.get("model_version"),
+            model_path=display_path,
+            matched_feature_tokens=matched_tokens,
             score_type=score_type,
             is_calibrated=is_calibrated,
             absent_categories=absent_categories,
-            message="Prediction generated from the loaded trained ML model.",
+            message=(
+                f"Prediction generated from the verified Option B proxy model (`{display_path}`)."
+                if is_proxy
+                else f"Prediction generated from the loaded trained ML model (`{display_path}`)."
+            ),
             warnings=warnings,
         )
     except Exception as exc:
         return PredictionResult(
             available=False,
+            model_path=display_path,
             message=f"Prediction failed due to a feature mismatch or model error: {exc}",
             warnings=warnings,
         )

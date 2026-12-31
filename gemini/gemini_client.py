@@ -9,12 +9,16 @@ Never hardcodes API keys or assumes an unverified Gemini model name.
 
 from __future__ import annotations
 
+import logging
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from dotenv import dotenv_values, load_dotenv
+
+logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ENV_PATH = PROJECT_ROOT / ".env"
@@ -120,7 +124,7 @@ def get_gemini_config() -> GeminiConfig:
             model_configured=model_configured,
             sdk_available=False,
             is_ready=False,
-            status_message="The `google-genai` SDK is not installed in the active environment.",
+            status_message="The AI service is currently unavailable. Please try again later.",
         )
 
     missing_items: list[str] = []
@@ -130,16 +134,14 @@ def get_gemini_config() -> GeminiConfig:
         missing_items.append("GEMINI_MODEL")
 
     if missing_items:
+        logger.info("Gemini not configured; missing: %s", ", ".join(missing_items))
         return GeminiConfig(
             api_key_present=key_present,
             model_name=raw_model if model_configured else None,
             model_configured=model_configured,
             sdk_available=True,
             is_ready=False,
-            status_message=(
-                f"Gemini is not configured yet (missing: {', '.join(missing_items)}). "
-                "Copy `.env.example` to `.env` and add your API key and an available model name."
-            ),
+            status_message="The AI guidance service is not currently available. Please try again later.",
         )
 
     return GeminiConfig(
@@ -148,7 +150,7 @@ def get_gemini_config() -> GeminiConfig:
         model_configured=True,
         sdk_available=True,
         is_ready=True,
-        status_message=f"Gemini configured with model `{raw_model}`.",
+        status_message="AI guidance service is ready.",
     )
 
 
@@ -205,6 +207,7 @@ def _classify_api_error(exc: Exception) -> tuple[str, str]:
     status_code = getattr(exc, "code", None)
     raw_msg = _redact_secret(str(exc))
     lower = raw_msg.lower()
+    logger.warning("Gemini API error (code=%s): %s", status_code, raw_msg)
 
     if (
         status_code == 401
@@ -216,34 +219,46 @@ def _classify_api_error(exc: Exception) -> tuple[str, str]:
     ):
         return (
             "invalid_api_key",
-            "Authentication failed. Please check that `GEMINI_API_KEY` in your `.env` file "
-            "is valid and active.",
+            "The AI service could not verify access right now. Please try again later.",
         )
     if status_code == 429 or "quota" in lower or "rate limit" in lower or "resource_exhausted" in lower:
+        if "per day" in lower or "requests per day" in lower or "daily" in lower:
+            return (
+                "quota_limit",
+                "The AI service has reached its daily usage limit. Please try again later.",
+            )
         return (
             "quota_limit",
-            "Gemini API quota or rate limit exceeded. Wait briefly and try again, or check your "
-            "API usage limits.",
+            "The AI service has reached its temporary usage limit. Please wait a moment and try again.",
         )
     if status_code == 404 or "not found" in lower or "invalid model" in lower or "model_not_found" in lower:
         return (
             "model_error",
-            "The configured `GEMINI_MODEL` was not found or is not available to your API key. "
-            "Check available models for your key and update `GEMINI_MODEL` in `.env`.",
+            "The AI service is temporarily unavailable. Please try again later.",
         )
     if status_code == 403 or "permission" in lower:
         return (
             "permission_denied",
-            "Permission denied by the Gemini API. Verify that your API key has access to the "
-            "configured model.",
+            "The AI service is currently unavailable. Please try again later.",
+        )
+    if (
+        status_code == 503
+        or "503" in lower
+        or "unavailable" in lower
+        or "high demand" in lower
+        or "overloaded" in lower
+    ):
+        return (
+            "service_unavailable",
+            "The AI service is temporarily busy due to high demand. Please wait a moment and try again.",
         )
     if "connection" in lower or "timeout" in lower or "dns" in lower or "network" in lower:
         return (
             "network_error",
-            "Could not reach the Gemini API. Check your internet connection and try again.",
+            "We couldn't reach the AI service right now. Please check your internet connection and try again.",
         )
 
-    return ("api_error", f"Gemini API request failed: {raw_msg}")
+    return ("api_error", "AI service is temporarily unavailable. Please try again later.")
 
 
 def _friendly_api_error(exc: Exception) -> str:
@@ -281,6 +296,7 @@ def verify_gemini_connection() -> GeminiConnectionStatus:
             "quota_limit": "Quota Limit",
             "model_error": "Model Error",
             "permission_denied": "Access Denied",
+            "service_unavailable": "Temporarily Busy",
             "network_error": "Network Error",
         }
         return GeminiConnectionStatus(
@@ -296,8 +312,10 @@ def generate_text(
     prompt: str,
     system_instruction: Optional[str] = None,
     temperature: float = 0.4,
+    max_retries: int = 2,
+    retry_delay: float = 1.0,
 ) -> GeminiResponse:
-    """Generate text using the configured Gemini model with clean error handling."""
+    """Generate text using the configured Gemini model with transient 503 retry handling."""
     config = get_gemini_config()
     if not config.is_ready or not config.model_name:
         return GeminiResponse(
@@ -321,26 +339,6 @@ def generate_text(
             if system_instruction:
                 kwargs["system_instruction"] = system_instruction
             gen_config = genai_types.GenerateContentConfig(**kwargs)
-
-        response = client.models.generate_content(
-            model=config.model_name,
-            contents=prompt,
-            config=gen_config,
-        )
-        text = getattr(response, "text", None) or ""
-        if not text.strip():
-            return GeminiResponse(
-                success=False,
-                model=config.model_name,
-                error="Gemini returned an empty response. Please try refining your prompt.",
-                error_type="empty_response",
-            )
-
-        return GeminiResponse(
-            success=True,
-            text=text.strip(),
-            model=config.model_name,
-        )
     except Exception as exc:
         err_type, err_msg = _classify_api_error(exc)
         return GeminiResponse(
@@ -349,4 +347,44 @@ def generate_text(
             error=err_msg,
             error_type=err_type,
         )
+
+    attempts = max(1, 1 + max_retries)
+    last_err_type = "api_error"
+    last_err_msg = "Gemini API request failed."
+
+    for attempt in range(attempts):
+        try:
+            response = client.models.generate_content(
+                model=config.model_name,
+                contents=prompt,
+                config=gen_config,
+            )
+            text = getattr(response, "text", None) or ""
+            if not text.strip():
+                return GeminiResponse(
+                    success=False,
+                    model=config.model_name,
+                    error="Gemini returned an empty response. Please try refining your prompt.",
+                    error_type="empty_response",
+                )
+
+            return GeminiResponse(
+                success=True,
+                text=text.strip(),
+                model=config.model_name,
+            )
+        except Exception as exc:
+            err_type, err_msg = _classify_api_error(exc)
+            last_err_type, last_err_msg = err_type, err_msg
+            if err_type == "service_unavailable" and attempt < attempts - 1:
+                time.sleep(retry_delay * (2 ** attempt))
+                continue
+            break
+
+    return GeminiResponse(
+        success=False,
+        model=config.model_name,
+        error=last_err_msg,
+        error_type=last_err_type,
+    )
 

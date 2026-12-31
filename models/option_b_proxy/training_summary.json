@@ -1,0 +1,79 @@
+{
+  "selected_model": "RandomForestClassifier",
+  "comparison": [
+    {
+      "model_name": "DummyClassifier",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.2338,
+      "cv_macro_f1_std": 0.0,
+      "test_accuracy": 0.8779,
+      "test_precision_macro": 0.2195,
+      "test_recall_macro": 0.25,
+      "test_macro_f1": 0.2338,
+      "test_weighted_f1": 0.8209,
+      "test_top3_accuracy": 0.9202,
+      "runtime_seconds": 1.81
+    },
+    {
+      "model_name": "DecisionTreeClassifier",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.4347,
+      "cv_macro_f1_std": 0.011,
+      "test_accuracy": 0.8433,
+      "test_precision_macro": 0.4268,
+      "test_recall_macro": 0.4397,
+      "test_macro_f1": 0.4325,
+      "test_weighted_f1": 0.8469,
+      "test_top3_accuracy": 0.9476,
+      "runtime_seconds": 3.42
+    },
+    {
+      "model_name": "RandomForestClassifier",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.4734,
+      "cv_macro_f1_std": 0.0092,
+      "test_accuracy": 0.9054,
+      "test_precision_macro": 0.692,
+      "test_recall_macro": 0.4168,
+      "test_macro_f1": 0.4764,
+      "test_weighted_f1": 0.8818,
+      "test_top3_accuracy": 0.9916,
+      "runtime_seconds": 9.84
+    },
+    {
+      "model_name": "LogisticRegression",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.4328,
+      "cv_macro_f1_std": 0.0124,
+      "test_accuracy": 0.7289,
+      "test_precision_macro": 0.4112,
+      "test_recall_macro": 0.656,
+      "test_macro_f1": 0.4437,
+      "test_weighted_f1": 0.7879,
+      "test_top3_accuracy": 0.9787,
+      "runtime_seconds": 22.4
+    },
+    {
+      "model_name": "LinearSVC",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.4323,
+      "cv_macro_f1_std": 0.0241,
+      "test_accuracy": 0.9128,
+      "test_precision_macro": 0.6456,
+      "test_recall_macro": 0.4211,
+      "test_macro_f1": 0.4756,
+      "test_weighted_f1": 0.893,
+      "test_top3_accuracy": 0.9933,
+      "runtime_seconds": 89.69
+    }
+  ],
+  "failed_models": {},
+  "figures": [
+    "documentation\\figures\\phase5_proxy\\class_distribution.png",
+    "documentation\\figures\\phase5_proxy\\model_comparison.png",
+    "documentation\\figures\\phase5_proxy\\confusion_matrix_best.png",
+    "documentation\\figures\\phase5_proxy\\per_class_f1_best.png"
+  ],
+  "trained_at": "2026-12-31T12:50:24.826256+00:00",
+  "total_runtime_seconds": 130.43
+}

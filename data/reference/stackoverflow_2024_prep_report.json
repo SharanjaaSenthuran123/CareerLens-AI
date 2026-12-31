@@ -1,0 +1,69 @@
+{
+  "dataset_type": "PRACTICING_DEVELOPER_SURVEY_PROXY_ODBL",
+  "license": "Open Database License (ODbL) \u2014 Stack Overflow 2024 Developer Survey",
+  "source_raw_csv": "survey_results_public.csv",
+  "raw_row_count": 65437,
+  "raw_column_count": 114,
+  "approved_source_labels": {
+    "Data or business analyst": "Data Analyst",
+    "Developer, full-stack": "Full-Stack Web Developer",
+    "Cloud infrastructure engineer": "Cloud / DevOps Engineer",
+    "DevOps specialist": "Cloud / DevOps Engineer",
+    "Security professional": "Cybersecurity Analyst"
+  },
+  "retained_feature_columns": [
+    "EdLevel",
+    "LanguageHaveWorkedWith",
+    "DatabaseHaveWorkedWith",
+    "PlatformHaveWorkedWith",
+    "WebframeHaveWorkedWith",
+    "MiscTechHaveWorkedWith",
+    "ToolsTechHaveWorkedWith"
+  ],
+  "excluded_leakage_columns_present_in_raw": [
+    "YearsCodePro",
+    "ConvertedCompYearly",
+    "CompTotal",
+    "OrgSize",
+    "Employment",
+    "WorkExp",
+    "Industry",
+    "JobSat"
+  ],
+  "unavailable_student_assessment_features_not_fabricated": [
+    "field_of_study",
+    "areas_of_interest",
+    "problem_solving_rating",
+    "communication_rating"
+  ],
+  "dropped_all_null_feature_rows": 0,
+  "dropped_exact_duplicates": 559,
+  "prepared_row_count": 20233,
+  "class_distribution": {
+    "Full-Stack Web Developer": 17764,
+    "Cloud / DevOps Engineer": 1616,
+    "Data Analyst": 503,
+    "Cybersecurity Analyst": 350
+  },
+  "missing_values_count": {
+    "EdLevel": 0,
+    "LanguageHaveWorkedWith": 74,
+    "DatabaseHaveWorkedWith": 1017,
+    "PlatformHaveWorkedWith": 4016,
+    "WebframeHaveWorkedWith": 1777,
+    "MiscTechHaveWorkedWith": 6590,
+    "ToolsTechHaveWorkedWith": 1447
+  },
+  "missing_values_pct": {
+    "EdLevel": 0.0,
+    "LanguageHaveWorkedWith": 0.37,
+    "DatabaseHaveWorkedWith": 5.03,
+    "PlatformHaveWorkedWith": 19.85,
+    "WebframeHaveWorkedWith": 8.78,
+    "MiscTechHaveWorkedWith": 32.57,
+    "ToolsTechHaveWorkedWith": 7.15
+  },
+  "output_csv": "c:\\Users\\shara\\OneDrive\\Desktop\\CareerLens-AI\\CareerLens-AI\\data\\processed\\stackoverflow_2024_proxy_prepared.csv",
+  "supported_categories_count": 4,
+  "total_careerlens_categories": 10
+}

@@ -60,7 +60,16 @@ class TestOptionBStackOverflowProxy(unittest.TestCase):
         with open(map_path, "r", encoding="utf-8", newline="") as f:
             rows = list(csv.DictReader(f))
         self.assertGreaterEqual(len(rows), 10)
-        self.assertTrue(all(r["approval_status"] == "PENDING_CSV_INSPECTION" for r in rows))
+        allowed_statuses = {
+            "PENDING_CSV_INSPECTION",
+            "APPROVED_PROXY",
+            "EXCLUDED_AMBIGUOUS",
+            "PENDING_REVIEW",
+            "UNSUPPORTED",
+        }
+        self.assertTrue(all(r["approval_status"] in allowed_statuses for r in rows))
+        unsupported = [r for r in rows if r["approval_status"] == "UNSUPPORTED"]
+        self.assertTrue(all(r["include_in_training"] == "No" for r in unsupported))
         cats_covered = {r["careerlens_category"] for r in rows}
         self.assertEqual(cats_covered, set(EXPECTED_TARGET_CATEGORIES) - {"Machine Learning Engineer"} | {"Machine Learning Engineer"})
 

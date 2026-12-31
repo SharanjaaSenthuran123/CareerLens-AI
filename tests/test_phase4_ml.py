@@ -341,12 +341,18 @@ class TestSplittingMetadataAndBlockedModelStatus(unittest.TestCase):
             self.assertTrue(any("not trained" in w.lower() for w in pred.warnings))
 
     def test_missing_model_and_invalid_metadata_handling(self) -> None:
-        status = get_model_status()
-        self.assertFalse(status["available"])
+        with tempfile.TemporaryDirectory() as missing_dir:
+            missing_model = Path(missing_dir) / "does_not_exist.joblib"
+            status = get_model_status(
+                path=missing_model,
+                onnx_path=Path(missing_dir) / "absent.onnx",
+                metadata_path=Path(missing_dir) / "absent.json",
+            )
+            self.assertFalse(status["available"])
 
-        pred = predict_career({"education_level": "BSc"})
-        self.assertFalse(pred.available)
-        self.assertIn("no trained ml model", pred.message.lower())
+            pred = predict_career({"education_level": "BSc"}, model_path=missing_model)
+            self.assertFalse(pred.available)
+            self.assertIn("no trained ml model", pred.message.lower())
 
         ok, errs = validate_model_metadata({"model_name": "X"})
         self.assertFalse(ok)

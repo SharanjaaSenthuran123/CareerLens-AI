@@ -24,6 +24,7 @@ EXPECTED_MAPPABLE_COLUMNS = [
     "DatabaseHaveWorkedWith",
     "PlatformHaveWorkedWith",
     "WebframeHaveWorkedWith",
+    "MiscTechHaveWorkedWith",
     "ToolsTechHaveWorkedWith",
     "DevType",
 ]

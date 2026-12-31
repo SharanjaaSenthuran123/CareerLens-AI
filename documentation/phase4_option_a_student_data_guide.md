@@ -76,7 +76,18 @@ Exclude or keep separate any records whose role does not reliably match a catego
 
 ---
 
-## 5. Minimum Readiness Threshold Before Training
+## 5. Missing-Value Handling Rules
+
+- **Missing target (`actual_career_outcome`):** Rows with blank/null target labels must be **dropped** prior to training (never imputed or invented).
+- **Missing consent (`consent_given != 'Yes'`):** Rows must be **excluded** strictly before preprocessing.
+- **Missing numeric features (`technical_skill_count`, `programming_language_count`, `problem_solving_rating`, `communication_rating`):** Handled via `SimpleImputer(strategy="median")` **fit on the training split only** inside the sklearn pipeline.
+- **Missing categorical features (`education_level`, `field_of_study`):** Handled via `SimpleImputer(strategy="most_frequent")` + `OneHotEncoder(handle_unknown="ignore")` **fit on the training split only**.
+- **Missing multi-label lists (`technical_skills`, `programming_languages`, `areas_of_interest`):** Treated as empty token lists (`[]`) — never assume missingness implies confirmed lack of skill in interpretation.
+- **All-null feature columns:** Rejected by `validate_dataset()`.
+
+---
+
+## 6. Minimum Readiness Threshold Before Training
 
 - At least **2+ populated classes** (recommended **≥ 30 real records per class** for reliable stratified evaluation).
 - Class distribution, missingness, and duplicates verified via:

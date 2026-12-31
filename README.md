@@ -202,3 +202,56 @@ The **Skill Gap Analysis** page (`pages/3_Skill_Gap_Analysis.py`) now integrates
 - **Phase 4 Documentation:** `documentation/phase4_dataset_feasibility.md`, `documentation/phase4_model_evaluation.md`, and `documentation/phase4_implementation_report.md`.
 - **Tests:** Run `python tests/test_phase4_ml.py` inside the activated `venv`.
 - **Windows Run Command:** If `streamlit.exe` is blocked by Application Control, run `python -m streamlit run app.py`.
+
+
+---
+
+## Phase 5 Status: Option B Proxy ML Training, Discovery Fix & Final Closure
+
+- **Option A (True Student Career Outcomes):** **BLOCKED** — awaiting consent-based anonymized university student/alumni survey data (`data/templates/student_survey_template.csv`). Default `models/career_model.joblib` slot remains strictly empty with zero fake data.
+- **Option B (Stack Overflow 2024 Developer Survey Proxy, ODbL):** **COMPLETE** — official CSV (`65,437` rows, SHA-256 verified) inspected and prepared (`20,233` rows, `4/10` approved proxy classes) via `scripts/prepare_stackoverflow_proxy.py`. Clearly labelled as a **practicing-developer proxy**, NOT student outcomes.
+- **5-Algorithm Evaluation (`scripts/train_option_b_proxy.py`):** 5-fold Stratified CV + untouched `20%` test split (`n=4,047`, `223` features). Selected **`RandomForestClassifier`** (`CV Macro F1 = 0.4734 ± 0.0092`, `Test Acc = 0.9054`, `Test Macro F1 = 0.4764`, `Top-3 = 0.9916`; weak minority recall on `Cybersecurity Analyst`, `F1=0.05`). Artifacts saved separately under `models/option_b_proxy/` (large `.joblib` git-ignored).
+- **Live Model Discovery & Adapter:** `modules/career_predictor.py` resolves Option A slots first and then discovers `models/option_b_proxy/career_model.joblib` (`v1.0.0-proxy`), transparently mapping Career Assessment education & skills into the 223-feature SO 2024 schema while excluding `preferred_careers` and displaying `is_calibrated=False` proxy disclaimers.
+- **ONNX Export:** **PENDING** (`onnxruntime 1.32.0` installed; `skl2onnx` / `onnx` / `onnxmltools` not installed locally — `onnx_parity_verified = false`). Ready-to-run script: `scripts/export_option_b_onnx.py` (Colab Cell 8 also ready); Joblib pipeline remains active.
+- **Phase 5 Polish:** 10 MB CV upload size limit, opt-in CV→Assessment skill review, proxy-model badges & disclaimers, Roadmap `Proxy ML` context indicator, and `.gitignore` exclusions for >100 MB raw/model files.
+- **Phase 4 & 5 Reports:** See `documentation/phase4_final_completion_report.md` and `documentation/phase5_*_report.md`.
+- **Tests:** Phase 2 (`17/17`), Phase 3 (`18/18`), Phase 4 ML (`10/10`), Phase 4 Option A/B/ONNX (`9/9`), Phase 5 (`7/7`), **Phase 6 QA (`10/10`)**, `unittest discover` (`54/54`), bugfix regression (`17/17`), `AppTest` manual-readiness (`6/6`). *(Note: repository uses Python stdlib `unittest`; `pytest` is not installed.)*
+
+
+---
+
+## Phase 6: Final QA, Security Hardening & Readiness Summary
+
+- **Audit & Defect Fixes:** Completed initial read-only audit (`documentation/phase6_initial_audit.md`) and fixed all 5 identified defects:
+  1. `explain_career_prediction()` in `gemini/career_assistant.py` now labels uncalibrated Option B proxy scores accurately instead of calling them probabilities.
+  2. `pages/1_Career_Assessment.py` passes `is_proxy_model` and `is_calibrated` to Gemini explanations.
+  3. `gemini/roadmap_ai.py` and `gemini/career_assistant.py` wrap uploaded CV text inside `<untrusted_cv_data>` delimiters with prompt-injection defense instructions.
+  4. `pages/4_Career_Roadmap.py` includes `is_proxy_model` and `is_calibrated` in the assistant's `pred_summary`.
+  5. `app.py` Capability Card 1 reflects accurate Option A vs. Option B separation.
+- **Model Scope & Honest Limitations:**
+  - **Option B (`models/option_b_proxy/career_model.joblib`, `v1.0.0-proxy`):** Stack Overflow 2024 **practicing-developer proxy** (`4/10` classes supported: `Full-Stack Web Developer`, `Cloud / DevOps Engineer`, `Data Analyst`, `Cybersecurity Analyst`). Outputs are **uncalibrated scores (`is_calibrated=False`)**, NOT career probabilities or university student outcomes. Realistic Cybersecurity test profile matched only `python` & `bash/shell (all shells)` because SO 2024 lacks security-tool checkboxes (`SIEM`, `Wireshark`, `Penetration Testing`, `Network Security`).
+  - **Option A (`models/career_model.joblib`):** **BLOCKED** pending genuine consent-based anonymized university student/alumni data (`data/templates/student_survey_template.csv`).
+  - **ONNX:** **PENDING / BLOCKED** (`onnxruntime 1.32.0` installed; `skl2onnx` / `onnx` / `onnxmltools` missing; `onnx_parity_verified=false`). Export script ready: `scripts/export_option_b_onnx.py`.
+- **Privacy & Security Notes:** `.env`, `GEMINI_API_KEY`, `venv/`, `data/external/` (`159.5` MB raw CSV), and `models/option_b_proxy/career_model.joblib` (`136` MB artifact) are git-ignored. Uploaded CV text is delimited as untrusted data and API errors pass through secret redaction. HTML badges escape user input via `html.escape(..., quote=True)`.
+- **Running Automated Tests:**
+  ```powershell
+  .\venv\Scripts\Activate.ps1
+  python -m unittest discover -s tests -v
+  python scripts\validate_phase2_datasets.py
+  ```
+- **Phase 6 Reports:** [phase6_initial_audit.md](documentation/phase6_initial_audit.md), [phase6_manual_browser_testing.md](documentation/phase6_manual_browser_testing.md), [phase6_remaining_work.md](documentation/phase6_remaining_work.md), and [phase6_final_report.md](documentation/phase6_final_report.md).
+- **Manual Browser QA:** Pending human verification using `documentation/phase6_manual_browser_testing.md`. This project is ready for **university demonstration and manual browser testing** — it is **not** a production student-outcome predictor.
+
+
+---
+
+## Phase 7: Final Release Readiness & Verification Summary
+
+- **CV Document Validation (`modules/cv_analyzer.py` + `pages/2_CV_Analysis.py`):** Conservative, content-based multi-indicator validator (`validate_cv_document()`) rejects academic reports, assignments, research papers, invoices, cover letters, and generic skill lists while accepting experienced CVs, student CVs without work experience, and unusually formatted CVs. Zero filename hardcoding, zero Gemini dependency; preserves prior valid CV session state after rejected uploads. (`tests/test_cv_validation.py`: `10/10 PASS` + `5/5` edge-case probes PASS.)
+- **Live Verification Snapshot:** `Python 3.12.10`, `scikit-learn 1.10.0`, `streamlit 1.69.0`, `onnxruntime 1.32.0`. `onnx`/`skl2onnx`/`onnxmltools`, `playwright`/`selenium`/`pytest`, and the Windows Tesseract OCR binary are not installed locally.
+- **Final Automated Results:** `python -m unittest discover -s tests -v` (**`78/78 PASS`** — includes live Tesseract OCR test), `validate_phase2_datasets.py` (**`17/17 PASS`**), bugfix suite (**`17/17 PASS`**), `AppTest` E2E (**`8/8 PASS`**), `py_compile` (**PASS**), secret scan across `81` non-ignored files (**`0` hits**), `git diff --check` (**`0` errors**).
+- **Remaining Phase 7 Completion Pipeline Additions:**
+  - **ONNX Export (`scripts/export_option_b_onnx.py`):** `skl2onnx 1.21.0`, `onnx 1.24.0`, and `onnxruntime 1.32.0` are installed in `venv`. Local export is **blocked by Windows Application Control** on `sklearn.cluster._hierarchical_fast.pyd` (`onnx_parity_verified=false`); export via **Google Colab** Cell 8 (`notebooks/phase4_ml_training.ipynb`). Joblib remains active and verified.
+  - **OCR (`modules/cv_analyzer.py`):** **Tesseract OCR `5.4.0.20240606` installed & LIVE VERIFIED** at `C:\Program Files\Tesseract-OCR\tesseract.exe` (`4/4` real OCR tests PASS: scanned student CV PDF, PNG CV image, scanned non-CV report rejection, blank scan handling).
+  - **Option A Pipeline (`modules/option_a_dataset_validator.py`, `scripts/train_option_a.py`, `documentation/phase7_option_a_data_collection_guide.md`):** Complete consent, PII/email scan, leakage, duplicate, class-balance validator and separate training CLI (`models/option_a/`). Training remains **BLOCKED** pending genuine consented student/alumni data.
+- **Phase 7 Reports:** [phase7_initial_audit.md](documentation/phase7_initial_audit.md), [phase7_browser_test_results.md](documentation/phase7_browser_test_results.md), [phase7_onnx_report.md](documentation/phase7_onnx_report.md), [phase7_onnx_completion_report.md](documentation/phase7_onnx_completion_report.md), [phase7_ocr_completion_report.md](documentation/phase7_ocr_completion_report.md), [phase7_option_a_readiness.md](documentation/phase7_option_a_readiness.md), [phase7_option_a_data_collection_guide.md](documentation/phase7_option_a_data_collection_guide.md), [phase7_option_a_completion_report.md](documentation/phase7_option_a_completion_report.md), [phase7_cv_validation_report.md](documentation/phase7_cv_validation_report.md), [phase7_remaining_work.md](documentation/phase7_remaining_work.md), [phase7_final_pending_tasks.md](documentation/phase7_final_pending_tasks.md), and [phase7_final_report.md](documentation/phase7_final_report.md).
