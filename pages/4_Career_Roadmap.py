@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 from pathlib import Path
 
 import streamlit as st
@@ -37,28 +38,42 @@ def _profile_tile(label: str, value: str, ready: bool) -> str:
     )
 
 
+def _format_safe_chat_html(text: str) -> str:
+    """Safely render basic Markdown from AI chat replies with full HTML escaping."""
+    escaped = html.escape(str(text or ""), quote=True)
+    # Apply safe inline formatting strictly on already-escaped text (prevents XSS).
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+    escaped = re.sub(r"(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)", r"<em>\1</em>", escaped)
+    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
+    formatted_lines: list[str] = []
+    for raw_line in escaped.splitlines():
+        stripped = raw_line.strip()
+        if re.match(r"^[-*]\s+", stripped):
+            formatted_lines.append("• " + re.sub(r"^[-*]\s+", "", stripped))
+        elif re.match(r"^#{1,4}\s+", stripped):
+            formatted_lines.append("<strong>" + re.sub(r"^#{1,4}\s+", "", stripped) + "</strong>")
+        else:
+            formatted_lines.append(raw_line)
+    return "<br/>".join(formatted_lines)
+
+
 def _render_chat_history(history: list[dict[str, str]]) -> None:
     """Render session Q&A messages in a sleek conversational layout."""
     if not history:
         st.markdown(
-            """
-            <div class="cl-chat-shell">
-                <div class="cl-chat-header">
-                    <div class="cl-chat-avatar">AI</div>
-                    <div>
-                        <div style="font-weight:700; font-size:0.93rem;">CareerLens AI Assistant</div>
-                        <div style="font-size:0.78rem; opacity:0.75;">Ask about projects, skills, CVs, or your learning roadmap</div>
-                    </div>
-                </div>
-                <div class="cl-chat-row">
-                    <div class="cl-chat-avatar">AI</div>
-                    <div class="cl-chat-bubble cl-chat-bubble-ai">
-                        <div class="cl-chat-role">Assistant</div>
-                        Ask a question below to get personalized guidance based on your loaded profile, CV, and skill gaps.
-                    </div>
-                </div>
-            </div>
-            """,
+            '<div class="cl-chat-shell">'
+            '<div class="cl-chat-header">'
+            '<div class="cl-chat-avatar">AI</div>'
+            '<div>'
+            '<div style="font-weight:700; font-size:0.93rem;">CareerLens AI Assistant</div>'
+            '<div style="font-size:0.78rem; opacity:0.75;">Ask about projects, skills, CVs, or your learning roadmap</div>'
+            '</div></div>'
+            '<div class="cl-chat-row">'
+            '<div class="cl-chat-avatar">AI</div>'
+            '<div class="cl-chat-bubble cl-chat-bubble-ai">'
+            '<div class="cl-chat-role">Assistant</div>'
+            'Ask a question below to get personalized guidance based on your loaded profile, CV, and skill gaps.'
+            '</div></div></div>',
             unsafe_allow_html=True,
         )
         return
@@ -66,8 +81,8 @@ def _render_chat_history(history: list[dict[str, str]]) -> None:
     rows_html = []
     for msg in history:
         role = msg.get("role", "assistant")
-        safe_text = html.escape(str(msg.get("text", "")), quote=True).replace("\n", "<br/>")
         if role == "user":
+            safe_text = html.escape(str(msg.get("text", "")), quote=True).replace("\n", "<br/>")
             rows_html.append(
                 f'<div class="cl-chat-row cl-chat-row-user">'
                 f'<div class="cl-chat-avatar cl-chat-avatar-user">You</div>'
@@ -75,6 +90,7 @@ def _render_chat_history(history: list[dict[str, str]]) -> None:
                 f'<div class="cl-chat-role">You</div>{safe_text}</div></div>'
             )
         else:
+            safe_text = _format_safe_chat_html(str(msg.get("text", "")))
             rows_html.append(
                 f'<div class="cl-chat-row">'
                 f'<div class="cl-chat-avatar">AI</div>'
@@ -83,18 +99,15 @@ def _render_chat_history(history: list[dict[str, str]]) -> None:
             )
 
     st.markdown(
-        f"""
-        <div class="cl-chat-shell">
-            <div class="cl-chat-header">
-                <div class="cl-chat-avatar">AI</div>
-                <div>
-                    <div style="font-weight:700; font-size:0.93rem;">CareerLens AI Assistant</div>
-                    <div style="font-size:0.78rem; opacity:0.75;">Context-aware guidance for your current session</div>
-                </div>
-            </div>
-            {"".join(rows_html)}
-        </div>
-        """,
+        '<div class="cl-chat-shell">'
+        '<div class="cl-chat-header">'
+        '<div class="cl-chat-avatar">AI</div>'
+        '<div>'
+        '<div style="font-weight:700; font-size:0.93rem;">CareerLens AI Assistant</div>'
+        '<div style="font-size:0.78rem; opacity:0.75;">Context-aware guidance for your current session</div>'
+        '</div></div>'
+        + "".join(rows_html)
+        + '</div>',
         unsafe_allow_html=True,
     )
 

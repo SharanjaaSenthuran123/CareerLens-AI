@@ -1010,6 +1010,37 @@ def get_model_status(
                 ),
             }
         except Exception as exc:
+            # If Joblib fails (e.g., Windows Application Control blocks a scikit-learn DLL),
+            # safely check for a parity-verified ONNX artifact in the same directory.
+            sibling_onnx = model_path.parent / "career_model.onnx"
+            sibling_meta = model_path.parent / "model_metadata.json"
+            if sibling_onnx.is_file() and sibling_meta.is_file():
+                try:
+                    meta = json.loads(sibling_meta.read_text(encoding="utf-8"))
+                    ok, _ = validate_model_metadata(meta)
+                    if ok and meta.get("onnx_parity_verified") is True:
+                        is_proxy = bool(meta.get("is_proxy_model", False)) or resolved_slot == "OPTION_B_PROXY"
+                        label_classes = [str(c) for c in meta.get("label_classes", [])]
+                        return {
+                            "available": True,
+                            "format": "onnx",
+                            "path": _display_model_path(sibling_onnx),
+                            "model_name": meta.get("model_name", "ONNX Model"),
+                            "feature_columns": list(meta.get("feature_columns", [])),
+                            "feature_count": len(meta.get("feature_columns", [])),
+                            "label_classes": label_classes,
+                            "dataset_source": meta.get("dataset_source", "Unspecified"),
+                            "is_synthetic": bool(meta.get("is_synthetic", False)),
+                            "is_proxy_model": is_proxy,
+                            "model_version": meta.get("model_version"),
+                            "mode": meta.get("mode") or ("OPTION_B_PROXY" if is_proxy else "OPTION_A_STUDENT"),
+                            "is_calibrated": bool(meta.get("is_calibrated", False)),
+                            "score_type": meta.get("score_type", "model_score"),
+                            "trained_at": meta.get("trained_at", "Unknown"),
+                            "message": f"Loaded verified ONNX artifact `{_display_model_path(sibling_onnx)}`.",
+                        }
+                except Exception:
+                    pass
             return {
                 "available": False,
                 "path": display_path,
@@ -1129,6 +1160,23 @@ def predict_career(
     try:
         bundle = load_model(model_file)
     except Exception as exc:
+        # Safe verified-ONNX fallback when Joblib cannot load (e.g., blocked sklearn DLL).
+        sibling_onnx = model_file.parent / "career_model.onnx"
+        sibling_meta = model_file.parent / "model_metadata.json"
+        if sibling_onnx.is_file() and sibling_meta.is_file():
+            try:
+                from modules.onnx_predictor import predict_career_onnx
+
+                onnx_res = predict_career_onnx(
+                    user_features,
+                    onnx_path=sibling_onnx,
+                    metadata_path=sibling_meta,
+                    top_k=top_k,
+                )
+                if onnx_res.available:
+                    return onnx_res
+            except Exception:
+                pass
         return PredictionResult(
             available=False,
             model_path=display_path,

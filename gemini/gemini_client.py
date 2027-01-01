@@ -258,7 +258,16 @@ def _classify_api_error(exc: Exception) -> tuple[str, str]:
             "service_unavailable",
             "The AI service is temporarily busy due to high demand. Please wait a moment and try again.",
         )
-    if "connection" in lower or "timeout" in lower or "dns" in lower or "network" in lower:
+    if (
+        "connection" in lower
+        or "timeout" in lower
+        or "dns" in lower
+        or "network" in lower
+        or "getaddrinfo" in lower
+        or "errno 11001" in lower
+        or "name or service not known" in lower
+        or "failed to establish" in lower
+    ):
         return (
             "network_error",
             "We couldn't reach the AI service right now. Please check your internet connection and try again.",

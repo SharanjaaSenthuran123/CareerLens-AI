@@ -22,6 +22,7 @@ from modules.career_predictor import (
     EXPECTED_TARGET_CATEGORIES,
     PredictionResult,
     _parse_multi_label_cell,
+    map_assessment_to_proxy_features,
     validate_model_metadata,
 )
 
@@ -312,20 +313,29 @@ def predict_career_onnx(
     multi_label_columns: list[str] = meta.get("multi_label_columns", [])
     label_classes: list[str] = [str(c) for c in meta.get("label_classes", [])]
     absent_categories = [c for c in EXPECTED_TARGET_CATEGORIES if c not in label_classes]
+    is_proxy = bool(meta.get("is_proxy_model", False))
     warnings: list[str] = []
+    matched_tokens: list[str] = []
 
-    missing_cols = [c for c in feature_columns if c not in user_features or user_features[c] is None]
-    if missing_cols:
-        warnings.append(
-            f"Missing input feature(s): {', '.join(missing_cols)}. Default empty/NaN values were passed to ONNX."
-        )
+    has_expanded_inputs = any(col in user_features for col in feature_columns if "__" in col)
+    if meta.get("multi_hot_vocabs") and not has_expanded_inputs:
+        mapped_features, matched_tokens, proxy_warnings = map_assessment_to_proxy_features(user_features, meta)
+        warnings.extend(proxy_warnings)
+        row_df = pd.DataFrame([{c: mapped_features.get(c, None) for c in feature_columns}])
+    else:
+        missing_cols = [c for c in feature_columns if c not in user_features or user_features[c] is None]
+        if missing_cols:
+            warnings.append(
+                f"Missing input feature(s): {', '.join(missing_cols)}. Default empty/NaN values were passed to ONNX."
+            )
+        row_df = pd.DataFrame([{c: user_features.get(c, None) for c in feature_columns}])
+
     if absent_categories:
         warnings.append(
             f"This model was not trained on {len(absent_categories)} CareerLens category/categories: "
             f"{', '.join(absent_categories)}."
         )
 
-    row_df = pd.DataFrame([{c: user_features.get(c, None) for c in feature_columns}])
     feed = dataframe_to_onnx_inputs(row_df, feature_columns, numeric_columns, multi_label_columns)
 
     try:
@@ -352,6 +362,10 @@ def predict_career_onnx(
             model_name=meta.get("model_name", "ONNXModel"),
             dataset_source=meta.get("dataset_source", "Unspecified"),
             is_synthetic=bool(meta.get("is_synthetic", False)),
+            is_proxy_model=is_proxy,
+            model_version=meta.get("model_version"),
+            model_path=str(model_file.name),
+            matched_feature_tokens=matched_tokens,
             score_type="calibrated_probability" if is_calibrated else "model_score",
             is_calibrated=is_calibrated,
             absent_categories=absent_categories,

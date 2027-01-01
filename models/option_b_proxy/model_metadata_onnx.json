@@ -1,0 +1,2697 @@
+{
+  "mode": "OPTION_B_PROXY",
+  "model_version": "1.0.0-proxy",
+  "is_proxy_model": true,
+  "is_synthetic": false,
+  "model_name": "RandomForestClassifier",
+  "dataset_source": "Stack Overflow 2024 Developer Survey (ODbL, practicing-developer proxy \u2014 NOT student outcomes)",
+  "dataset_file": "data\\processed\\stackoverflow_2024_proxy_prepared.csv",
+  "total_rows_used": 20233,
+  "train_size": 16186,
+  "test_size": 4047,
+  "random_state": 42,
+  "min_token_frequency": 5,
+  "feature_columns": [
+    "EdLevel",
+    "LanguageHaveWorkedWith__ada",
+    "LanguageHaveWorkedWith__apex",
+    "LanguageHaveWorkedWith__assembly",
+    "LanguageHaveWorkedWith__bash/shell (all shells)",
+    "LanguageHaveWorkedWith__c",
+    "LanguageHaveWorkedWith__c#",
+    "LanguageHaveWorkedWith__c++",
+    "LanguageHaveWorkedWith__clojure",
+    "LanguageHaveWorkedWith__cobol",
+    "LanguageHaveWorkedWith__crystal",
+    "LanguageHaveWorkedWith__dart",
+    "LanguageHaveWorkedWith__delphi",
+    "LanguageHaveWorkedWith__elixir",
+    "LanguageHaveWorkedWith__erlang",
+    "LanguageHaveWorkedWith__f#",
+    "LanguageHaveWorkedWith__fortran",
+    "LanguageHaveWorkedWith__gdscript",
+    "LanguageHaveWorkedWith__go",
+    "LanguageHaveWorkedWith__groovy",
+    "LanguageHaveWorkedWith__haskell",
+    "LanguageHaveWorkedWith__html/css",
+    "LanguageHaveWorkedWith__java",
+    "LanguageHaveWorkedWith__javascript",
+    "LanguageHaveWorkedWith__julia",
+    "LanguageHaveWorkedWith__kotlin",
+    "LanguageHaveWorkedWith__lisp",
+    "LanguageHaveWorkedWith__lua",
+    "LanguageHaveWorkedWith__matlab",
+    "LanguageHaveWorkedWith__micropython",
+    "LanguageHaveWorkedWith__nim",
+    "LanguageHaveWorkedWith__objective-c",
+    "LanguageHaveWorkedWith__ocaml",
+    "LanguageHaveWorkedWith__perl",
+    "LanguageHaveWorkedWith__php",
+    "LanguageHaveWorkedWith__powershell",
+    "LanguageHaveWorkedWith__prolog",
+    "LanguageHaveWorkedWith__python",
+    "LanguageHaveWorkedWith__r",
+    "LanguageHaveWorkedWith__ruby",
+    "LanguageHaveWorkedWith__rust",
+    "LanguageHaveWorkedWith__scala",
+    "LanguageHaveWorkedWith__solidity",
+    "LanguageHaveWorkedWith__sql",
+    "LanguageHaveWorkedWith__swift",
+    "LanguageHaveWorkedWith__typescript",
+    "LanguageHaveWorkedWith__vba",
+    "LanguageHaveWorkedWith__visual basic (.net)",
+    "LanguageHaveWorkedWith__zephyr",
+    "LanguageHaveWorkedWith__zig",
+    "DatabaseHaveWorkedWith__bigquery",
+    "DatabaseHaveWorkedWith__cassandra",
+    "DatabaseHaveWorkedWith__clickhouse",
+    "DatabaseHaveWorkedWith__cloud firestore",
+    "DatabaseHaveWorkedWith__cockroachdb",
+    "DatabaseHaveWorkedWith__cosmos db",
+    "DatabaseHaveWorkedWith__couch db",
+    "DatabaseHaveWorkedWith__couchbase",
+    "DatabaseHaveWorkedWith__databricks sql",
+    "DatabaseHaveWorkedWith__datomic",
+    "DatabaseHaveWorkedWith__duckdb",
+    "DatabaseHaveWorkedWith__dynamodb",
+    "DatabaseHaveWorkedWith__elasticsearch",
+    "DatabaseHaveWorkedWith__eventstoredb",
+    "DatabaseHaveWorkedWith__firebase realtime database",
+    "DatabaseHaveWorkedWith__firebird",
+    "DatabaseHaveWorkedWith__h2",
+    "DatabaseHaveWorkedWith__ibm db2",
+    "DatabaseHaveWorkedWith__influxdb",
+    "DatabaseHaveWorkedWith__mariadb",
+    "DatabaseHaveWorkedWith__microsoft access",
+    "DatabaseHaveWorkedWith__microsoft sql server",
+    "DatabaseHaveWorkedWith__mongodb",
+    "DatabaseHaveWorkedWith__mysql",
+    "DatabaseHaveWorkedWith__neo4j",
+    "DatabaseHaveWorkedWith__oracle",
+    "DatabaseHaveWorkedWith__postgresql",
+    "DatabaseHaveWorkedWith__presto",
+    "DatabaseHaveWorkedWith__ravendb",
+    "DatabaseHaveWorkedWith__redis",
+    "DatabaseHaveWorkedWith__snowflake",
+    "DatabaseHaveWorkedWith__solr",
+    "DatabaseHaveWorkedWith__sqlite",
+    "DatabaseHaveWorkedWith__supabase",
+    "DatabaseHaveWorkedWith__tidb",
+    "PlatformHaveWorkedWith__alibaba cloud",
+    "PlatformHaveWorkedWith__amazon web services (aws)",
+    "PlatformHaveWorkedWith__cloudflare",
+    "PlatformHaveWorkedWith__colocation",
+    "PlatformHaveWorkedWith__databricks",
+    "PlatformHaveWorkedWith__digital ocean",
+    "PlatformHaveWorkedWith__firebase",
+    "PlatformHaveWorkedWith__fly.io",
+    "PlatformHaveWorkedWith__google cloud",
+    "PlatformHaveWorkedWith__heroku",
+    "PlatformHaveWorkedWith__hetzner",
+    "PlatformHaveWorkedWith__ibm cloud or watson",
+    "PlatformHaveWorkedWith__linode",
+    "PlatformHaveWorkedWith__linode, now akamai",
+    "PlatformHaveWorkedWith__managed hosting",
+    "PlatformHaveWorkedWith__microsoft azure",
+    "PlatformHaveWorkedWith__netlify",
+    "PlatformHaveWorkedWith__now akamai",
+    "PlatformHaveWorkedWith__openshift",
+    "PlatformHaveWorkedWith__openstack",
+    "PlatformHaveWorkedWith__oracle cloud infrastructure (oci)",
+    "PlatformHaveWorkedWith__ovh",
+    "PlatformHaveWorkedWith__pythonanywhere",
+    "PlatformHaveWorkedWith__render",
+    "PlatformHaveWorkedWith__scaleway",
+    "PlatformHaveWorkedWith__supabase",
+    "PlatformHaveWorkedWith__vercel",
+    "PlatformHaveWorkedWith__vmware",
+    "PlatformHaveWorkedWith__vultr",
+    "WebframeHaveWorkedWith__angular",
+    "WebframeHaveWorkedWith__angularjs",
+    "WebframeHaveWorkedWith__asp.net",
+    "WebframeHaveWorkedWith__asp.net core",
+    "WebframeHaveWorkedWith__astro",
+    "WebframeHaveWorkedWith__blazor",
+    "WebframeHaveWorkedWith__codeigniter",
+    "WebframeHaveWorkedWith__deno",
+    "WebframeHaveWorkedWith__django",
+    "WebframeHaveWorkedWith__drupal",
+    "WebframeHaveWorkedWith__elm",
+    "WebframeHaveWorkedWith__express",
+    "WebframeHaveWorkedWith__fastapi",
+    "WebframeHaveWorkedWith__fastify",
+    "WebframeHaveWorkedWith__flask",
+    "WebframeHaveWorkedWith__gatsby",
+    "WebframeHaveWorkedWith__htmx",
+    "WebframeHaveWorkedWith__jquery",
+    "WebframeHaveWorkedWith__laravel",
+    "WebframeHaveWorkedWith__nestjs",
+    "WebframeHaveWorkedWith__next.js",
+    "WebframeHaveWorkedWith__node.js",
+    "WebframeHaveWorkedWith__nuxt.js",
+    "WebframeHaveWorkedWith__phoenix",
+    "WebframeHaveWorkedWith__play framework",
+    "WebframeHaveWorkedWith__react",
+    "WebframeHaveWorkedWith__remix",
+    "WebframeHaveWorkedWith__ruby on rails",
+    "WebframeHaveWorkedWith__solid.js",
+    "WebframeHaveWorkedWith__spring boot",
+    "WebframeHaveWorkedWith__strapi",
+    "WebframeHaveWorkedWith__svelte",
+    "WebframeHaveWorkedWith__symfony",
+    "WebframeHaveWorkedWith__vue.js",
+    "WebframeHaveWorkedWith__wordpress",
+    "WebframeHaveWorkedWith__yii 2",
+    "MiscTechHaveWorkedWith__.net (5+)",
+    "MiscTechHaveWorkedWith__.net framework (1.0 - 4.8)",
+    "MiscTechHaveWorkedWith__.net maui",
+    "MiscTechHaveWorkedWith__apache kafka",
+    "MiscTechHaveWorkedWith__apache spark",
+    "MiscTechHaveWorkedWith__capacitor",
+    "MiscTechHaveWorkedWith__cordova",
+    "MiscTechHaveWorkedWith__cuda",
+    "MiscTechHaveWorkedWith__directx",
+    "MiscTechHaveWorkedWith__electron",
+    "MiscTechHaveWorkedWith__flutter",
+    "MiscTechHaveWorkedWith__gtk",
+    "MiscTechHaveWorkedWith__hadoop",
+    "MiscTechHaveWorkedWith__hugging face transformers",
+    "MiscTechHaveWorkedWith__ionic",
+    "MiscTechHaveWorkedWith__jax",
+    "MiscTechHaveWorkedWith__keras",
+    "MiscTechHaveWorkedWith__ktor",
+    "MiscTechHaveWorkedWith__mfc",
+    "MiscTechHaveWorkedWith__mlflow",
+    "MiscTechHaveWorkedWith__numpy",
+    "MiscTechHaveWorkedWith__opencl",
+    "MiscTechHaveWorkedWith__opencv",
+    "MiscTechHaveWorkedWith__opengl",
+    "MiscTechHaveWorkedWith__pandas",
+    "MiscTechHaveWorkedWith__qt",
+    "MiscTechHaveWorkedWith__quarkus",
+    "MiscTechHaveWorkedWith__rabbitmq",
+    "MiscTechHaveWorkedWith__react native",
+    "MiscTechHaveWorkedWith__roslyn",
+    "MiscTechHaveWorkedWith__ruff",
+    "MiscTechHaveWorkedWith__scikit-learn",
+    "MiscTechHaveWorkedWith__spring framework",
+    "MiscTechHaveWorkedWith__swiftui",
+    "MiscTechHaveWorkedWith__tauri",
+    "MiscTechHaveWorkedWith__tensorflow",
+    "MiscTechHaveWorkedWith__tidyverse",
+    "MiscTechHaveWorkedWith__torch/pytorch",
+    "MiscTechHaveWorkedWith__xamarin",
+    "ToolsTechHaveWorkedWith__ansible",
+    "ToolsTechHaveWorkedWith__ant",
+    "ToolsTechHaveWorkedWith__apt",
+    "ToolsTechHaveWorkedWith__bun",
+    "ToolsTechHaveWorkedWith__chef",
+    "ToolsTechHaveWorkedWith__chocolatey",
+    "ToolsTechHaveWorkedWith__composer",
+    "ToolsTechHaveWorkedWith__dagger",
+    "ToolsTechHaveWorkedWith__docker",
+    "ToolsTechHaveWorkedWith__godot",
+    "ToolsTechHaveWorkedWith__google test",
+    "ToolsTechHaveWorkedWith__gradle",
+    "ToolsTechHaveWorkedWith__homebrew",
+    "ToolsTechHaveWorkedWith__kubernetes",
+    "ToolsTechHaveWorkedWith__make",
+    "ToolsTechHaveWorkedWith__maven (build tool)",
+    "ToolsTechHaveWorkedWith__msbuild",
+    "ToolsTechHaveWorkedWith__ninja",
+    "ToolsTechHaveWorkedWith__nix",
+    "ToolsTechHaveWorkedWith__npm",
+    "ToolsTechHaveWorkedWith__nuget",
+    "ToolsTechHaveWorkedWith__pacman",
+    "ToolsTechHaveWorkedWith__pip",
+    "ToolsTechHaveWorkedWith__pnpm",
+    "ToolsTechHaveWorkedWith__podman",
+    "ToolsTechHaveWorkedWith__pulumi",
+    "ToolsTechHaveWorkedWith__puppet",
+    "ToolsTechHaveWorkedWith__terraform",
+    "ToolsTechHaveWorkedWith__unity 3d",
+    "ToolsTechHaveWorkedWith__unreal engine",
+    "ToolsTechHaveWorkedWith__visual studio solution",
+    "ToolsTechHaveWorkedWith__vite",
+    "ToolsTechHaveWorkedWith__webpack",
+    "ToolsTechHaveWorkedWith__yarn"
+  ],
+  "numeric_columns": [
+    "LanguageHaveWorkedWith__ada",
+    "LanguageHaveWorkedWith__apex",
+    "LanguageHaveWorkedWith__assembly",
+    "LanguageHaveWorkedWith__bash/shell (all shells)",
+    "LanguageHaveWorkedWith__c",
+    "LanguageHaveWorkedWith__c#",
+    "LanguageHaveWorkedWith__c++",
+    "LanguageHaveWorkedWith__clojure",
+    "LanguageHaveWorkedWith__cobol",
+    "LanguageHaveWorkedWith__crystal",
+    "LanguageHaveWorkedWith__dart",
+    "LanguageHaveWorkedWith__delphi",
+    "LanguageHaveWorkedWith__elixir",
+    "LanguageHaveWorkedWith__erlang",
+    "LanguageHaveWorkedWith__f#",
+    "LanguageHaveWorkedWith__fortran",
+    "LanguageHaveWorkedWith__gdscript",
+    "LanguageHaveWorkedWith__go",
+    "LanguageHaveWorkedWith__groovy",
+    "LanguageHaveWorkedWith__haskell",
+    "LanguageHaveWorkedWith__html/css",
+    "LanguageHaveWorkedWith__java",
+    "LanguageHaveWorkedWith__javascript",
+    "LanguageHaveWorkedWith__julia",
+    "LanguageHaveWorkedWith__kotlin",
+    "LanguageHaveWorkedWith__lisp",
+    "LanguageHaveWorkedWith__lua",
+    "LanguageHaveWorkedWith__matlab",
+    "LanguageHaveWorkedWith__micropython",
+    "LanguageHaveWorkedWith__nim",
+    "LanguageHaveWorkedWith__objective-c",
+    "LanguageHaveWorkedWith__ocaml",
+    "LanguageHaveWorkedWith__perl",
+    "LanguageHaveWorkedWith__php",
+    "LanguageHaveWorkedWith__powershell",
+    "LanguageHaveWorkedWith__prolog",
+    "LanguageHaveWorkedWith__python",
+    "LanguageHaveWorkedWith__r",
+    "LanguageHaveWorkedWith__ruby",
+    "LanguageHaveWorkedWith__rust",
+    "LanguageHaveWorkedWith__scala",
+    "LanguageHaveWorkedWith__solidity",
+    "LanguageHaveWorkedWith__sql",
+    "LanguageHaveWorkedWith__swift",
+    "LanguageHaveWorkedWith__typescript",
+    "LanguageHaveWorkedWith__vba",
+    "LanguageHaveWorkedWith__visual basic (.net)",
+    "LanguageHaveWorkedWith__zephyr",
+    "LanguageHaveWorkedWith__zig",
+    "DatabaseHaveWorkedWith__bigquery",
+    "DatabaseHaveWorkedWith__cassandra",
+    "DatabaseHaveWorkedWith__clickhouse",
+    "DatabaseHaveWorkedWith__cloud firestore",
+    "DatabaseHaveWorkedWith__cockroachdb",
+    "DatabaseHaveWorkedWith__cosmos db",
+    "DatabaseHaveWorkedWith__couch db",
+    "DatabaseHaveWorkedWith__couchbase",
+    "DatabaseHaveWorkedWith__databricks sql",
+    "DatabaseHaveWorkedWith__datomic",
+    "DatabaseHaveWorkedWith__duckdb",
+    "DatabaseHaveWorkedWith__dynamodb",
+    "DatabaseHaveWorkedWith__elasticsearch",
+    "DatabaseHaveWorkedWith__eventstoredb",
+    "DatabaseHaveWorkedWith__firebase realtime database",
+    "DatabaseHaveWorkedWith__firebird",
+    "DatabaseHaveWorkedWith__h2",
+    "DatabaseHaveWorkedWith__ibm db2",
+    "DatabaseHaveWorkedWith__influxdb",
+    "DatabaseHaveWorkedWith__mariadb",
+    "DatabaseHaveWorkedWith__microsoft access",
+    "DatabaseHaveWorkedWith__microsoft sql server",
+    "DatabaseHaveWorkedWith__mongodb",
+    "DatabaseHaveWorkedWith__mysql",
+    "DatabaseHaveWorkedWith__neo4j",
+    "DatabaseHaveWorkedWith__oracle",
+    "DatabaseHaveWorkedWith__postgresql",
+    "DatabaseHaveWorkedWith__presto",
+    "DatabaseHaveWorkedWith__ravendb",
+    "DatabaseHaveWorkedWith__redis",
+    "DatabaseHaveWorkedWith__snowflake",
+    "DatabaseHaveWorkedWith__solr",
+    "DatabaseHaveWorkedWith__sqlite",
+    "DatabaseHaveWorkedWith__supabase",
+    "DatabaseHaveWorkedWith__tidb",
+    "PlatformHaveWorkedWith__alibaba cloud",
+    "PlatformHaveWorkedWith__amazon web services (aws)",
+    "PlatformHaveWorkedWith__cloudflare",
+    "PlatformHaveWorkedWith__colocation",
+    "PlatformHaveWorkedWith__databricks",
+    "PlatformHaveWorkedWith__digital ocean",
+    "PlatformHaveWorkedWith__firebase",
+    "PlatformHaveWorkedWith__fly.io",
+    "PlatformHaveWorkedWith__google cloud",
+    "PlatformHaveWorkedWith__heroku",
+    "PlatformHaveWorkedWith__hetzner",
+    "PlatformHaveWorkedWith__ibm cloud or watson",
+    "PlatformHaveWorkedWith__linode",
+    "PlatformHaveWorkedWith__linode, now akamai",
+    "PlatformHaveWorkedWith__managed hosting",
+    "PlatformHaveWorkedWith__microsoft azure",
+    "PlatformHaveWorkedWith__netlify",
+    "PlatformHaveWorkedWith__now akamai",
+    "PlatformHaveWorkedWith__openshift",
+    "PlatformHaveWorkedWith__openstack",
+    "PlatformHaveWorkedWith__oracle cloud infrastructure (oci)",
+    "PlatformHaveWorkedWith__ovh",
+    "PlatformHaveWorkedWith__pythonanywhere",
+    "PlatformHaveWorkedWith__render",
+    "PlatformHaveWorkedWith__scaleway",
+    "PlatformHaveWorkedWith__supabase",
+    "PlatformHaveWorkedWith__vercel",
+    "PlatformHaveWorkedWith__vmware",
+    "PlatformHaveWorkedWith__vultr",
+    "WebframeHaveWorkedWith__angular",
+    "WebframeHaveWorkedWith__angularjs",
+    "WebframeHaveWorkedWith__asp.net",
+    "WebframeHaveWorkedWith__asp.net core",
+    "WebframeHaveWorkedWith__astro",
+    "WebframeHaveWorkedWith__blazor",
+    "WebframeHaveWorkedWith__codeigniter",
+    "WebframeHaveWorkedWith__deno",
+    "WebframeHaveWorkedWith__django",
+    "WebframeHaveWorkedWith__drupal",
+    "WebframeHaveWorkedWith__elm",
+    "WebframeHaveWorkedWith__express",
+    "WebframeHaveWorkedWith__fastapi",
+    "WebframeHaveWorkedWith__fastify",
+    "WebframeHaveWorkedWith__flask",
+    "WebframeHaveWorkedWith__gatsby",
+    "WebframeHaveWorkedWith__htmx",
+    "WebframeHaveWorkedWith__jquery",
+    "WebframeHaveWorkedWith__laravel",
+    "WebframeHaveWorkedWith__nestjs",
+    "WebframeHaveWorkedWith__next.js",
+    "WebframeHaveWorkedWith__node.js",
+    "WebframeHaveWorkedWith__nuxt.js",
+    "WebframeHaveWorkedWith__phoenix",
+    "WebframeHaveWorkedWith__play framework",
+    "WebframeHaveWorkedWith__react",
+    "WebframeHaveWorkedWith__remix",
+    "WebframeHaveWorkedWith__ruby on rails",
+    "WebframeHaveWorkedWith__solid.js",
+    "WebframeHaveWorkedWith__spring boot",
+    "WebframeHaveWorkedWith__strapi",
+    "WebframeHaveWorkedWith__svelte",
+    "WebframeHaveWorkedWith__symfony",
+    "WebframeHaveWorkedWith__vue.js",
+    "WebframeHaveWorkedWith__wordpress",
+    "WebframeHaveWorkedWith__yii 2",
+    "MiscTechHaveWorkedWith__.net (5+)",
+    "MiscTechHaveWorkedWith__.net framework (1.0 - 4.8)",
+    "MiscTechHaveWorkedWith__.net maui",
+    "MiscTechHaveWorkedWith__apache kafka",
+    "MiscTechHaveWorkedWith__apache spark",
+    "MiscTechHaveWorkedWith__capacitor",
+    "MiscTechHaveWorkedWith__cordova",
+    "MiscTechHaveWorkedWith__cuda",
+    "MiscTechHaveWorkedWith__directx",
+    "MiscTechHaveWorkedWith__electron",
+    "MiscTechHaveWorkedWith__flutter",
+    "MiscTechHaveWorkedWith__gtk",
+    "MiscTechHaveWorkedWith__hadoop",
+    "MiscTechHaveWorkedWith__hugging face transformers",
+    "MiscTechHaveWorkedWith__ionic",
+    "MiscTechHaveWorkedWith__jax",
+    "MiscTechHaveWorkedWith__keras",
+    "MiscTechHaveWorkedWith__ktor",
+    "MiscTechHaveWorkedWith__mfc",
+    "MiscTechHaveWorkedWith__mlflow",
+    "MiscTechHaveWorkedWith__numpy",
+    "MiscTechHaveWorkedWith__opencl",
+    "MiscTechHaveWorkedWith__opencv",
+    "MiscTechHaveWorkedWith__opengl",
+    "MiscTechHaveWorkedWith__pandas",
+    "MiscTechHaveWorkedWith__qt",
+    "MiscTechHaveWorkedWith__quarkus",
+    "MiscTechHaveWorkedWith__rabbitmq",
+    "MiscTechHaveWorkedWith__react native",
+    "MiscTechHaveWorkedWith__roslyn",
+    "MiscTechHaveWorkedWith__ruff",
+    "MiscTechHaveWorkedWith__scikit-learn",
+    "MiscTechHaveWorkedWith__spring framework",
+    "MiscTechHaveWorkedWith__swiftui",
+    "MiscTechHaveWorkedWith__tauri",
+    "MiscTechHaveWorkedWith__tensorflow",
+    "MiscTechHaveWorkedWith__tidyverse",
+    "MiscTechHaveWorkedWith__torch/pytorch",
+    "MiscTechHaveWorkedWith__xamarin",
+    "ToolsTechHaveWorkedWith__ansible",
+    "ToolsTechHaveWorkedWith__ant",
+    "ToolsTechHaveWorkedWith__apt",
+    "ToolsTechHaveWorkedWith__bun",
+    "ToolsTechHaveWorkedWith__chef",
+    "ToolsTechHaveWorkedWith__chocolatey",
+    "ToolsTechHaveWorkedWith__composer",
+    "ToolsTechHaveWorkedWith__dagger",
+    "ToolsTechHaveWorkedWith__docker",
+    "ToolsTechHaveWorkedWith__godot",
+    "ToolsTechHaveWorkedWith__google test",
+    "ToolsTechHaveWorkedWith__gradle",
+    "ToolsTechHaveWorkedWith__homebrew",
+    "ToolsTechHaveWorkedWith__kubernetes",
+    "ToolsTechHaveWorkedWith__make",
+    "ToolsTechHaveWorkedWith__maven (build tool)",
+    "ToolsTechHaveWorkedWith__msbuild",
+    "ToolsTechHaveWorkedWith__ninja",
+    "ToolsTechHaveWorkedWith__nix",
+    "ToolsTechHaveWorkedWith__npm",
+    "ToolsTechHaveWorkedWith__nuget",
+    "ToolsTechHaveWorkedWith__pacman",
+    "ToolsTechHaveWorkedWith__pip",
+    "ToolsTechHaveWorkedWith__pnpm",
+    "ToolsTechHaveWorkedWith__podman",
+    "ToolsTechHaveWorkedWith__pulumi",
+    "ToolsTechHaveWorkedWith__puppet",
+    "ToolsTechHaveWorkedWith__terraform",
+    "ToolsTechHaveWorkedWith__unity 3d",
+    "ToolsTechHaveWorkedWith__unreal engine",
+    "ToolsTechHaveWorkedWith__visual studio solution",
+    "ToolsTechHaveWorkedWith__vite",
+    "ToolsTechHaveWorkedWith__webpack",
+    "ToolsTechHaveWorkedWith__yarn"
+  ],
+  "categorical_columns": [
+    "EdLevel"
+  ],
+  "multi_label_columns": [],
+  "multi_hot_vocabs": {
+    "LanguageHaveWorkedWith": [
+      "ada",
+      "apex",
+      "assembly",
+      "bash/shell (all shells)",
+      "c",
+      "c#",
+      "c++",
+      "clojure",
+      "cobol",
+      "crystal",
+      "dart",
+      "delphi",
+      "elixir",
+      "erlang",
+      "f#",
+      "fortran",
+      "gdscript",
+      "go",
+      "groovy",
+      "haskell",
+      "html/css",
+      "java",
+      "javascript",
+      "julia",
+      "kotlin",
+      "lisp",
+      "lua",
+      "matlab",
+      "micropython",
+      "nim",
+      "objective-c",
+      "ocaml",
+      "perl",
+      "php",
+      "powershell",
+      "prolog",
+      "python",
+      "r",
+      "ruby",
+      "rust",
+      "scala",
+      "solidity",
+      "sql",
+      "swift",
+      "typescript",
+      "vba",
+      "visual basic (.net)",
+      "zephyr",
+      "zig"
+    ],
+    "DatabaseHaveWorkedWith": [
+      "bigquery",
+      "cassandra",
+      "clickhouse",
+      "cloud firestore",
+      "cockroachdb",
+      "cosmos db",
+      "couch db",
+      "couchbase",
+      "databricks sql",
+      "datomic",
+      "duckdb",
+      "dynamodb",
+      "elasticsearch",
+      "eventstoredb",
+      "firebase realtime database",
+      "firebird",
+      "h2",
+      "ibm db2",
+      "influxdb",
+      "mariadb",
+      "microsoft access",
+      "microsoft sql server",
+      "mongodb",
+      "mysql",
+      "neo4j",
+      "oracle",
+      "postgresql",
+      "presto",
+      "ravendb",
+      "redis",
+      "snowflake",
+      "solr",
+      "sqlite",
+      "supabase",
+      "tidb"
+    ],
+    "PlatformHaveWorkedWith": [
+      "alibaba cloud",
+      "amazon web services (aws)",
+      "cloudflare",
+      "colocation",
+      "databricks",
+      "digital ocean",
+      "firebase",
+      "fly.io",
+      "google cloud",
+      "heroku",
+      "hetzner",
+      "ibm cloud or watson",
+      "linode",
+      "linode, now akamai",
+      "managed hosting",
+      "microsoft azure",
+      "netlify",
+      "now akamai",
+      "openshift",
+      "openstack",
+      "oracle cloud infrastructure (oci)",
+      "ovh",
+      "pythonanywhere",
+      "render",
+      "scaleway",
+      "supabase",
+      "vercel",
+      "vmware",
+      "vultr"
+    ],
+    "WebframeHaveWorkedWith": [
+      "angular",
+      "angularjs",
+      "asp.net",
+      "asp.net core",
+      "astro",
+      "blazor",
+      "codeigniter",
+      "deno",
+      "django",
+      "drupal",
+      "elm",
+      "express",
+      "fastapi",
+      "fastify",
+      "flask",
+      "gatsby",
+      "htmx",
+      "jquery",
+      "laravel",
+      "nestjs",
+      "next.js",
+      "node.js",
+      "nuxt.js",
+      "phoenix",
+      "play framework",
+      "react",
+      "remix",
+      "ruby on rails",
+      "solid.js",
+      "spring boot",
+      "strapi",
+      "svelte",
+      "symfony",
+      "vue.js",
+      "wordpress",
+      "yii 2"
+    ],
+    "MiscTechHaveWorkedWith": [
+      ".net (5+)",
+      ".net framework (1.0 - 4.8)",
+      ".net maui",
+      "apache kafka",
+      "apache spark",
+      "capacitor",
+      "cordova",
+      "cuda",
+      "directx",
+      "electron",
+      "flutter",
+      "gtk",
+      "hadoop",
+      "hugging face transformers",
+      "ionic",
+      "jax",
+      "keras",
+      "ktor",
+      "mfc",
+      "mlflow",
+      "numpy",
+      "opencl",
+      "opencv",
+      "opengl",
+      "pandas",
+      "qt",
+      "quarkus",
+      "rabbitmq",
+      "react native",
+      "roslyn",
+      "ruff",
+      "scikit-learn",
+      "spring framework",
+      "swiftui",
+      "tauri",
+      "tensorflow",
+      "tidyverse",
+      "torch/pytorch",
+      "xamarin"
+    ],
+    "ToolsTechHaveWorkedWith": [
+      "ansible",
+      "ant",
+      "apt",
+      "bun",
+      "chef",
+      "chocolatey",
+      "composer",
+      "dagger",
+      "docker",
+      "godot",
+      "google test",
+      "gradle",
+      "homebrew",
+      "kubernetes",
+      "make",
+      "maven (build tool)",
+      "msbuild",
+      "ninja",
+      "nix",
+      "npm",
+      "nuget",
+      "pacman",
+      "pip",
+      "pnpm",
+      "podman",
+      "pulumi",
+      "puppet",
+      "terraform",
+      "unity 3d",
+      "unreal engine",
+      "visual studio solution",
+      "vite",
+      "webpack",
+      "yarn"
+    ]
+  },
+  "target_column": "proxy_career_target",
+  "label_classes": [
+    "Cloud / DevOps Engineer",
+    "Cybersecurity Analyst",
+    "Data Analyst",
+    "Full-Stack Web Developer"
+  ],
+  "supported_categories_count": 4,
+  "total_careerlens_categories": 10,
+  "is_calibrated": false,
+  "score_type": "model_score",
+  "selection_metric": "cv_macro_f1_mean",
+  "metrics": {
+    "model_name": "RandomForestClassifier",
+    "cv_folds": 5,
+    "cv_macro_f1_mean": 0.4734,
+    "cv_macro_f1_std": 0.0092,
+    "test_accuracy": 0.9054,
+    "test_precision_macro": 0.692,
+    "test_recall_macro": 0.4168,
+    "test_macro_f1": 0.4764,
+    "test_weighted_f1": 0.8818,
+    "test_top3_accuracy": 0.9916,
+    "runtime_seconds": 9.84,
+    "labels": [
+      "Cloud / DevOps Engineer",
+      "Cybersecurity Analyst",
+      "Data Analyst",
+      "Full-Stack Web Developer"
+    ],
+    "confusion_matrix": [
+      [
+        93,
+        0,
+        3,
+        227
+      ],
+      [
+        12,
+        2,
+        3,
+        53
+      ],
+      [
+        3,
+        1,
+        36,
+        61
+      ],
+      [
+        10,
+        3,
+        7,
+        3533
+      ]
+    ],
+    "classification_report_dict": {
+      "Cloud / DevOps Engineer": {
+        "precision": 0.788135593220339,
+        "recall": 0.28792569659442724,
+        "f1-score": 0.4217687074829932,
+        "support": 323.0
+      },
+      "Cybersecurity Analyst": {
+        "precision": 0.3333333333333333,
+        "recall": 0.02857142857142857,
+        "f1-score": 0.05263157894736842,
+        "support": 70.0
+      },
+      "Data Analyst": {
+        "precision": 0.7346938775510204,
+        "recall": 0.3564356435643564,
+        "f1-score": 0.48,
+        "support": 101.0
+      },
+      "Full-Stack Web Developer": {
+        "precision": 0.911977284460506,
+        "recall": 0.9943709541232761,
+        "f1-score": 0.9513935640231588,
+        "support": 3553.0
+      },
+      "accuracy": 0.9053619965406474,
+      "macro avg": {
+        "precision": 0.6920350221412997,
+        "recall": 0.4168259307133721,
+        "f1-score": 0.4764484626133801,
+        "support": 4047.0
+      },
+      "weighted avg": {
+        "precision": 0.8876601194129808,
+        "recall": 0.9053619965406474,
+        "f1-score": 0.8818129073431198,
+        "support": 4047.0
+      }
+    },
+    "classification_report": "                          precision    recall  f1-score   support\n\n Cloud / DevOps Engineer       0.79      0.29      0.42       323\n   Cybersecurity Analyst       0.33      0.03      0.05        70\n            Data Analyst       0.73      0.36      0.48       101\nFull-Stack Web Developer       0.91      0.99      0.95      3553\n\n                accuracy                           0.91      4047\n               macro avg       0.69      0.42      0.48      4047\n            weighted avg       0.89      0.91      0.88      4047\n"
+  },
+  "comparison": [
+    {
+      "model_name": "DummyClassifier",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.2338,
+      "cv_macro_f1_std": 0.0,
+      "test_accuracy": 0.8779,
+      "test_precision_macro": 0.2195,
+      "test_recall_macro": 0.25,
+      "test_macro_f1": 0.2338,
+      "test_weighted_f1": 0.8209,
+      "test_top3_accuracy": 0.9202,
+      "runtime_seconds": 1.81
+    },
+    {
+      "model_name": "DecisionTreeClassifier",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.4347,
+      "cv_macro_f1_std": 0.011,
+      "test_accuracy": 0.8433,
+      "test_precision_macro": 0.4268,
+      "test_recall_macro": 0.4397,
+      "test_macro_f1": 0.4325,
+      "test_weighted_f1": 0.8469,
+      "test_top3_accuracy": 0.9476,
+      "runtime_seconds": 3.42
+    },
+    {
+      "model_name": "RandomForestClassifier",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.4734,
+      "cv_macro_f1_std": 0.0092,
+      "test_accuracy": 0.9054,
+      "test_precision_macro": 0.692,
+      "test_recall_macro": 0.4168,
+      "test_macro_f1": 0.4764,
+      "test_weighted_f1": 0.8818,
+      "test_top3_accuracy": 0.9916,
+      "runtime_seconds": 9.84
+    },
+    {
+      "model_name": "LogisticRegression",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.4328,
+      "cv_macro_f1_std": 0.0124,
+      "test_accuracy": 0.7289,
+      "test_precision_macro": 0.4112,
+      "test_recall_macro": 0.656,
+      "test_macro_f1": 0.4437,
+      "test_weighted_f1": 0.7879,
+      "test_top3_accuracy": 0.9787,
+      "runtime_seconds": 22.4
+    },
+    {
+      "model_name": "LinearSVC",
+      "cv_folds": 5,
+      "cv_macro_f1_mean": 0.4323,
+      "cv_macro_f1_std": 0.0241,
+      "test_accuracy": 0.9128,
+      "test_precision_macro": 0.6456,
+      "test_recall_macro": 0.4211,
+      "test_macro_f1": 0.4756,
+      "test_weighted_f1": 0.893,
+      "test_top3_accuracy": 0.9933,
+      "runtime_seconds": 89.69
+    }
+  ],
+  "failed_models": {},
+  "figures": [
+    "documentation\\figures\\phase5_proxy\\class_distribution.png",
+    "documentation\\figures\\phase5_proxy\\model_comparison.png",
+    "documentation\\figures\\phase5_proxy\\confusion_matrix_best.png",
+    "documentation\\figures\\phase5_proxy\\per_class_f1_best.png"
+  ],
+  "trained_at": "2026-12-31T12:50:24.826256+00:00",
+  "total_runtime_seconds": 130.43,
+  "onnx_parity_verified": true,
+  "onnx_export_status": "VERIFIED",
+  "artifact_format": "onnx",
+  "onnx_opset": 17,
+  "onnx_sha256": "92eff2524cb96f759c33584ef8afd97b7c8e431329998f22e4a6251882ecdf6a",
+  "onnx_size_bytes": 61654016,
+  "onnx_export_date": "2027-01-01T14:36:04.831305+00:00",
+  "onnx_source_joblib": "models/option_b_proxy/career_model.joblib",
+  "onnx_package_versions": {
+    "onnx": "1.24.0",
+    "skl2onnx": "1.21.0",
+    "onnxruntime": "1.32.0",
+    "scikit-learn": "1.10.0",
+    "numpy": "2.4.6"
+  },
+  "onnx_input_schema": [
+    {
+      "name": "EdLevel",
+      "type": "string",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__ada",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__apex",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__assembly",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__bash/shell (all shells)",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__c",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__c#",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__c++",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__clojure",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__cobol",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__crystal",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__dart",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__delphi",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__elixir",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__erlang",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__f#",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__fortran",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__gdscript",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__go",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__groovy",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__haskell",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__html/css",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__java",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__javascript",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__julia",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__kotlin",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__lisp",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__lua",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__matlab",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__micropython",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__nim",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__objective-c",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__ocaml",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__perl",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__php",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__powershell",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__prolog",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__python",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__r",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__ruby",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__rust",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__scala",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__solidity",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__sql",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__swift",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__typescript",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__vba",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__visual basic (.net)",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__zephyr",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "LanguageHaveWorkedWith__zig",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__bigquery",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__cassandra",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__clickhouse",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__cloud firestore",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__cockroachdb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__cosmos db",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__couch db",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__couchbase",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__databricks sql",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__datomic",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__duckdb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__dynamodb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__elasticsearch",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__eventstoredb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__firebase realtime database",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__firebird",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__h2",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__ibm db2",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__influxdb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__mariadb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__microsoft access",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__microsoft sql server",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__mongodb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__mysql",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__neo4j",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__oracle",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__postgresql",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__presto",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__ravendb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__redis",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__snowflake",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__solr",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__sqlite",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__supabase",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "DatabaseHaveWorkedWith__tidb",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__alibaba cloud",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__amazon web services (aws)",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__cloudflare",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__colocation",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__databricks",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__digital ocean",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__firebase",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__fly.io",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__google cloud",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__heroku",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__hetzner",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__ibm cloud or watson",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__linode",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__linode, now akamai",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__managed hosting",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__microsoft azure",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__netlify",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__now akamai",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__openshift",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__openstack",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__oracle cloud infrastructure (oci)",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__ovh",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__pythonanywhere",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__render",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__scaleway",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__supabase",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__vercel",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__vmware",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "PlatformHaveWorkedWith__vultr",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__angular",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__angularjs",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__asp.net",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__asp.net core",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__astro",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__blazor",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__codeigniter",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__deno",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__django",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__drupal",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__elm",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__express",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__fastapi",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__fastify",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__flask",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__gatsby",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__htmx",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__jquery",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__laravel",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__nestjs",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__next.js",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__node.js",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__nuxt.js",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__phoenix",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__play framework",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__react",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__remix",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__ruby on rails",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__solid.js",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__spring boot",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__strapi",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__svelte",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__symfony",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__vue.js",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__wordpress",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "WebframeHaveWorkedWith__yii 2",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__.net (5+)",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__.net framework (1.0 - 4.8)",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__.net maui",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__apache kafka",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__apache spark",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__capacitor",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__cordova",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__cuda",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__directx",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__electron",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__flutter",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__gtk",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__hadoop",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__hugging face transformers",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__ionic",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__jax",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__keras",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__ktor",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__mfc",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__mlflow",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__numpy",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__opencl",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__opencv",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__opengl",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__pandas",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__qt",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__quarkus",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__rabbitmq",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__react native",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__roslyn",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__ruff",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__scikit-learn",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__spring framework",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__swiftui",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__tauri",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__tensorflow",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__tidyverse",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__torch/pytorch",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "MiscTechHaveWorkedWith__xamarin",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__ansible",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__ant",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__apt",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__bun",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__chef",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__chocolatey",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__composer",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__dagger",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__docker",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__godot",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__google test",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__gradle",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__homebrew",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__kubernetes",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__make",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__maven (build tool)",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__msbuild",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__ninja",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__nix",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__npm",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__nuget",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__pacman",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__pip",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__pnpm",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__podman",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__pulumi",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__puppet",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__terraform",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__unity 3d",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__unreal engine",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__visual studio solution",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__vite",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__webpack",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    },
+    {
+      "name": "ToolsTechHaveWorkedWith__yarn",
+      "type": "float32",
+      "shape": [
+        null,
+        1
+      ]
+    }
+  ],
+  "onnx_parity_report": {
+    "samples_checked": 121,
+    "feature_count": 223,
+    "batch_label_mismatches": 0,
+    "single_row_and_edge_match": true,
+    "batch_max_score_diff": 7.748603820800781e-07,
+    "tolerance": 0.0001,
+    "class_order": [
+      "Cloud / DevOps Engineer",
+      "Cybersecurity Analyst",
+      "Data Analyst",
+      "Full-Stack Web Developer"
+    ],
+    "classes_represented_in_sample": [
+      "Cloud / DevOps Engineer",
+      "Cybersecurity Analyst",
+      "Data Analyst",
+      "Full-Stack Web Developer"
+    ]
+  }
+}
